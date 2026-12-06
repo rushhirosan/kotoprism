@@ -1,0 +1,438 @@
+(function () {
+  "use strict";
+  var A = window.KP_Avatars;
+  var CAST = JSON.parse(document.getElementById("cast-data").textContent);
+  var BY_ID = {};
+  CAST.forEach(function (c) { BY_ID[c.id] = c; });
+  var DEFAULT_CAST = ["INTJ", "INFP", "ISTJ", "ESTP"];
+  var TOPICS = [
+    "なるべく早く対応して", "明日までに確認して", "自由に仕事をして", "適当に夕飯を作って",
+    "大丈夫だよ", "普通にして", "もっと主体的に", "いい感じに作って", "好きに使っていいよ",
+    "無理しないで", "金曜日15時までに3枚の資料をチーム全員にメールで送って", "幸せに暮らしたい"
+  ];
+  var CONTEXT_LABEL = { none: "指定なし", work: "仕事", daily: "日常", family: "家庭" };
+  var ACTS = ["聞く", "解釈", "行動", "結果", "比較"];
+  var ERRORS = {
+    INVALID_INPUT: "入力を確認してください。",
+    RATE_LIMIT: "本日の利用回数の上限に達しました。明日またお試しください。",
+    BUDGET_EXCEEDED: "ただいま混み合っています。時間をおいてお試しください。",
+    UPSTREAM_LIMIT: "AIサービスが混み合っています。数分待ってから、もう一度お試しください。",
+    UPSTREAM_TIMEOUT: "AIの応答に時間がかかりすぎました。もう一度お試しください。",
+    UPSTREAM_FAILURE: "AIサービスの呼び出しに失敗しました。もう一度お試しください。",
+    INVALID_AI_OUTPUT: "AIの出力を正しく受け取れませんでした。もう一度お試しください。",
+    CONDITIONS_CHANGED: "条件が変わったため、新しい実験として実行してください。"
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var textEl = $("text"), guessEl = $("guess"), ctxEl = $("context"), submit = $("submit"), statusEl = $("status");
+  var state = { result: null, text: "", context: "none", act: 0, all: false, page: 0, busy: false, fingerprint: null,
+    runs: [], cur: 0, ids: [], marks: {} };
+
+  function len(s) { return Array.from(s.trim()).length; }
+  function node(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;  // AI出力は常にtextContent
+    return e;
+  }
+
+  // ---- 入力フォーム ----
+  TOPICS.forEach(function (t) {
+    var b = node("button", "chip", t);
+    b.type = "button";
+    b.addEventListener("click", function () { textEl.value = t; refresh(); textEl.focus(); });
+    $("topics").appendChild(b);
+  });
+
+  CAST.forEach(function (c) {
+    var label = node("label", "cast-option");
+    var cb = document.createElement("input");
+    cb.type = "checkbox"; cb.value = c.id; cb.checked = DEFAULT_CAST.indexOf(c.id) >= 0;
+    cb.addEventListener("change", refresh);
+    label.appendChild(cb);
+    var a = A.avatar(c, "neutral", 44);
+    a.setAttribute("aria-hidden", "true"); a.removeAttribute("role");
+    label.appendChild(a);
+    label.appendChild(node("span", "cast-name", c.display_name));
+    $("cast").appendChild(label);
+  });
+
+  function selected() {
+    return Array.prototype.filter.call($("cast").querySelectorAll("input"), function (i) { return i.checked; })
+      .map(function (i) { return i.value; });
+  }
+
+  function refresh() {
+    var n = len(textEl.value), sel = selected();
+    $("count").textContent = n + " / 200";
+    $("count").classList.toggle("over", n > 200);
+    $("cast-count").textContent = sel.length + " / 4";
+    Array.prototype.forEach.call($("cast").querySelectorAll("input"), function (i) {
+      i.disabled = !i.checked && sel.length >= 4;
+    });
+    submit.disabled = state.busy || n < 1 || n > 200 || sel.length !== 4;
+  }
+  textEl.addEventListener("input", refresh);
+  refresh();
+
+  function setStatus(msg, isError) {
+    statusEl.textContent = msg;
+    statusEl.classList.toggle("error", !!isError);
+  }
+
+  $("form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (state.busy || submit.disabled) return;  // 連打防止
+    perform();
+  });
+
+  // 上演の要求。送信するのは text/context/cast_ids と（再演時のみ）条件の指紋。予想メモは送らない。
+  function request(payload, setMsg) {
+    state.busy = true; submit.setAttribute("aria-busy", "true"); $("replay-btn").disabled = true; refresh();
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, 100000);
+    return fetch("/api/v1/perform", {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      return r.json().then(function (j) { return { ok: r.ok, body: j }; }, function () { return { ok: false, body: null }; });
+    }).then(function (res) {
+      if (!res.ok || !res.body || !res.body.result) {
+        var code = res.body && res.body.error && res.body.error.code;
+        var err = new Error(ERRORS[code] || "うまくいきませんでした。もう一度お試しください。");
+        err.code = code;
+        throw err;
+      }
+      return res.body;
+    }).catch(function (e) {
+      // 入力と直前の結果は保持したまま、エラーを表示
+      var msg = e.name === "AbortError" ? ERRORS.UPSTREAM_TIMEOUT : e.message;
+      setMsg(msg + "（入力と直前の結果はそのまま残っています）", true);
+      throw e;
+    }).finally(function () {
+      clearTimeout(timer);
+      state.busy = false; submit.removeAttribute("aria-busy"); refresh(); refreshReplay();
+    });
+  }
+
+  function perform() {
+    var text = textEl.value.trim(), context = ctxEl.value, ids = selected();
+    setStatus("上演を準備しています…（AIが4人分を描くため、最大90秒ほどかかります）");
+    request({ text: text, context: context, cast_ids: ids }, setStatus).then(function (b) {
+      // 新しい実験: これまでの上演の履歴を入れ替える
+      state.runs = [{ text: text, result: b.result }];
+      state.ids = ids; state.context = context; state.fingerprint = b.conditions_fingerprint; state.marks = {};
+      showRun(0);
+      setStatus("上演の準備ができました。");
+      $("act-title").focus();
+    }, function () {});
+  }
+
+  function showRun(i) {
+    state.cur = i; state.result = state.runs[i].result; state.text = state.runs[i].text;
+    state.act = 0; state.all = false; state.page = 0;
+    $("stage").hidden = false; $("extras").hidden = false;
+    renderStage(); renderExtras();
+  }
+
+  // ---- 再演 ----
+  function setReplayStatus(msg, isError) {
+    $("replay-status").textContent = msg;
+    $("replay-status").classList.toggle("error", !!isError);
+  }
+  function refreshReplay() {
+    var n = len($("replay-text").value);
+    $("replay-count").textContent = n + " / 200";
+    $("replay-count").classList.toggle("over", n > 200);
+    $("replay-btn").disabled = state.busy || !state.fingerprint || n < 1 || n > 200;
+  }
+  $("replay-text").addEventListener("input", refreshReplay);
+  $("replay-btn").addEventListener("click", function () {
+    if (state.busy || $("replay-btn").disabled) return;
+    var text = $("replay-text").value.trim();
+    setReplayStatus("再演を準備しています…（最大90秒ほどかかります）");
+    request({ text: text, context: state.context, cast_ids: state.ids, replay_fingerprint: state.fingerprint }, setReplayStatus)
+      .then(function (b) {
+        state.runs.push({ text: text, result: b.result });
+        showRun(state.runs.length - 1);
+        setReplayStatus("再演の結果を追加しました。");
+        $("act-title").focus();
+      }, function (e) {
+        if (e.code === "CONDITIONS_CHANGED") {
+          // 条件が変わったので「同条件の再演」とは呼ばない。新規実験は上のフォームから。
+          state.fingerprint = null; refreshReplay();
+          setReplayStatus("条件が変わったため、同条件の再演はできません。上のフォームから新しい実験として実行してください。（これまでの結果はそのまま残っています）", true);
+        }
+      });
+  });
+
+  // ---- 発見（しるし） ----
+  function markSet() { return state.marks[state.cur] || (state.marks[state.cur] = {}); }
+  function renderMarks() {
+    var ul = $("marks"); ul.textContent = "";
+    var set = markSet(), any = false;
+    state.result.characters.forEach(function (ch) {
+      if (!set[ch.id]) return;
+      any = true;
+      var p = BY_ID[ch.id], li = node("li", "mark-item");
+      li.appendChild(A.avatar(p, ch.emotion, 40));
+      var t = node("div", "cell-text");
+      t.appendChild(node("strong", "", p.display_name));
+      t.appendChild(node("div", "", ch.interpretation));
+      t.appendChild(node("div", "sub", "前提: " + ch.reason));
+      li.appendChild(t); ul.appendChild(li);
+    });
+    if (!any) ul.appendChild(node("li", "empty", "まだありません。"));
+  }
+
+  function renderExtras() {
+    renderMarks();
+    var guess = guessEl.value.trim(), memo = $("memo");
+    memo.hidden = !guess;
+    memo.textContent = guess ? "あなたのメモ（端末内のみ）: " + guess : "";
+    if (!$("replay-text").value) $("replay-text").value = state.text;
+    refreshReplay();
+    var wrap = $("runs-wrap"); wrap.hidden = state.runs.length < 2;
+    var runs = $("runs"); runs.textContent = "";
+    state.runs.forEach(function (r, i) {
+      var b = node("button", "tab", (i + 1) + "回目");
+      b.type = "button";
+      if (i === state.cur) b.setAttribute("aria-current", "step");
+      b.addEventListener("click", function () { showRun(i); });
+      runs.appendChild(b);
+    });
+    renderDiff();
+  }
+
+  function axisMap(result) {
+    var m = {};
+    result.comparison.axes.forEach(function (a) { m[a.key] = a; });
+    return m;
+  }
+  // 前の回との並置。軸名・グループ名は別生成で変わり得るため、同じ軸keyだけを並べ、意味の同一は断定しない。
+  function renderDiff() {
+    var d = $("diff"); d.textContent = "";
+    if (state.cur === 0) return;
+    var prev = state.runs[state.cur - 1], now = state.runs[state.cur];
+    d.appendChild(node("h3", "", (state.cur) + "回目 → " + (state.cur + 1) + "回目"));
+    d.appendChild(node("p", "small", "前の回と今回の結果を並べています。グループ名は別々の生成で付けられるため、同じ名前でも意味が同じとは限りません。違いが多い・少ないで良し悪しは決まりません。"));
+    d.appendChild(node("p", "small", "前: 「" + prev.text + "」 / 今回: 「" + now.text + "」"));
+    var list = node("ul", "cells");
+    now.result.characters.forEach(function (ch) {
+      var before = prev.result.characters.filter(function (c) { return c.id === ch.id; })[0];
+      var li = node("li", "cell");
+      li.appendChild(A.avatar(BY_ID[ch.id], ch.emotion, 40));
+      var t = node("div", "cell-text");
+      t.appendChild(node("strong", "", BY_ID[ch.id].display_name));
+      t.appendChild(node("div", "", "前: " + (before ? before.interpretation : "（なし）")));
+      t.appendChild(node("div", "", "今回: " + ch.interpretation));
+      li.appendChild(t); list.appendChild(li);
+    });
+    d.appendChild(list);
+    var a = axisMap(prev.result), b = axisMap(now.result);
+    var keys = Object.keys(b).concat(Object.keys(a).filter(function (k) { return !b[k]; }));
+    if (!keys.length) { d.appendChild(node("p", "empty", "比べられる軸はどちらにもありませんでした。")); return; }
+    keys.forEach(function (k) {
+      var sec = node("section", "axis");
+      var ax = b[k] || a[k];
+      sec.appendChild(node("h4", "", ax.label));
+      if (!a[k]) sec.appendChild(node("span", "tag", "今回のみ"));
+      else if (!b[k]) sec.appendChild(node("span", "tag", "前回のみ"));
+      else {
+        var ul = node("ul", "cells");
+        b[k].cells.forEach(function (c) {
+          var pc = a[k].cells.filter(function (x) { return x.id === c.id; })[0];
+          function lab(x) { return !x ? "なし" : (x.state === "known" ? x.group : (x.state === "unknown" ? "不明" : "該当なし")); }
+          var li = node("li", "cell");
+          li.appendChild(node("strong", "", BY_ID[c.id].display_name));
+          li.appendChild(node("span", "", "　前: " + lab(pc) + " → 今回: " + lab(c)));
+          ul.appendChild(li);
+        });
+        sec.appendChild(ul);
+      }
+      d.appendChild(sec);
+    });
+  }
+
+  // ---- 舞台 ----
+  function highlight(parent, text, evidences) {
+    var ranges = [];
+    evidences.forEach(function (e) {
+      var i = text.indexOf(e);
+      if (i >= 0) ranges.push([i, i + e.length]);
+    });
+    ranges.sort(function (a, b) { return a[0] - b[0]; });
+    var merged = [];
+    ranges.forEach(function (r) {
+      var last = merged[merged.length - 1];
+      if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]); else merged.push(r.slice());
+    });
+    var pos = 0;
+    merged.forEach(function (r) {
+      if (r[0] > pos) parent.appendChild(document.createTextNode(text.slice(pos, r[0])));
+      parent.appendChild(node("mark", "", text.slice(r[0], r[1])));
+      pos = r[1];
+    });
+    if (pos < text.length) parent.appendChild(document.createTextNode(text.slice(pos)));
+  }
+
+  function evidenceBlock(evidences) {
+    var d = node("div", "evidence");
+    if (!evidences.length) { d.appendChild(node("span", "guess", "根拠なし（推測）")); return d; }
+    d.appendChild(node("span", "ev-label", "根拠: "));
+    highlight(d, state.text, evidences);
+    return d;
+  }
+
+  function renderQuote() {
+    var q = $("quote");
+    q.textContent = "";
+    q.appendChild(node("span", "ev-label", "お題（" + CONTEXT_LABEL[state.context] + "）: "));
+    q.appendChild(node("span", "quote-text", "「" + state.text + "」"));
+  }
+
+  function cardsFor(act, chars) {
+    var wrap = node("div", "cards");
+    chars.forEach(function (ch) {
+      var p = BY_ID[ch.id];
+      var emotion = act === 0 ? "neutral" : ch.emotion;
+      var card = node("article", "card");
+      card.setAttribute("aria-label", p.display_name);
+      var head = node("div", "card-head");
+      head.appendChild(A.avatar(p, emotion, 72));
+      var meta = node("div", "card-meta");
+      meta.appendChild(node("strong", "", p.display_name));
+      meta.appendChild(node("span", "emo", "表情: " + A.EMOTIONS[emotion]));
+      head.appendChild(meta);
+      card.appendChild(head);
+      var bubble = node("div", "bubble");
+      if (act === 0) {
+        bubble.textContent = "お題を聞いています。";
+      } else if (act === 1) {
+        bubble.textContent = ch.interpretation;
+        card.appendChild(bubble);
+        card.appendChild(node("div", "sub", "気持ち: " + ch.emotion_label));
+        card.appendChild(evidenceBlock(ch.evidence));
+        var mb = node("button", "mark-btn", "意外な視点としてしるしをつける");
+        mb.type = "button";
+        mb.setAttribute("aria-pressed", markSet()[ch.id] ? "true" : "false");
+        mb.addEventListener("click", function () {
+          var set = markSet(); set[ch.id] = !set[ch.id];
+          mb.setAttribute("aria-pressed", set[ch.id] ? "true" : "false");
+          renderMarks();
+        });
+        card.appendChild(mb);
+        wrap.appendChild(card); return;
+      } else if (act === 2) {
+        bubble.textContent = ch.action;
+        card.appendChild(bubble);
+        var row = node("div", "action-row");
+        row.appendChild(A.icon(ch.action_icon, 28));
+        row.appendChild(node("span", "", "行動: " + (A.ACTIONS[ch.action_icon] || A.ACTIONS.other)));
+        card.appendChild(row);
+        card.appendChild(node("div", "sub", "前提: " + ch.reason));
+        wrap.appendChild(card); return;
+      } else {
+        bubble.textContent = ch.outcome;
+        card.appendChild(bubble);
+        card.appendChild(node("div", "sub", "AIが描いた仮想の結果です。"));
+        wrap.appendChild(card); return;
+      }
+      card.appendChild(bubble);
+      wrap.appendChild(card);
+    });
+    return wrap;
+  }
+
+  function comparisonView() {
+    var cmp = state.result.comparison, root = node("div", "comparison");
+    if (!cmp.axes.length) {
+      root.appendChild(node("p", "empty", "この言葉からは、比べられる軸が見つかりませんでした。"));
+      return root;
+    }
+    cmp.axes.forEach(function (axis) {
+      var sec = node("section", "axis");
+      sec.appendChild(node("h4", "", axis.label));
+      var known = axis.cells.filter(function (c) { return c.state === "known"; });
+      var groups = {};
+      known.forEach(function (c) { groups[c.group] = true; });
+      if (known.length === axis.cells.length && Object.keys(groups).length === 1) {
+        sec.appendChild(node("p", "same", "この軸では、全員が同じ解釈でした。"));
+      }
+      sec.appendChild(evidenceBlock(axis.evidence));
+      var ul = node("ul", "cells");
+      axis.cells.forEach(function (c) {
+        var p = BY_ID[c.id], li = node("li", "cell");
+        var a = A.avatar(p, "neutral", 40);
+        li.appendChild(a);
+        var t = node("div", "cell-text");
+        t.appendChild(node("strong", "", p.display_name));
+        t.appendChild(node("div", "", c.value));
+        var tag = c.state === "known" ? "グループ: " + c.group : (c.state === "unknown" ? "不明" : "該当なし");
+        t.appendChild(node("span", "tag tag-" + c.state, tag));
+        li.appendChild(t);
+        ul.appendChild(li);
+      });
+      sec.appendChild(ul);
+      root.appendChild(sec);
+    });
+    return root;
+  }
+
+  function chunk() {
+    var chars = state.result.characters;
+    return chars.slice(state.page * 4, state.page * 4 + 4);
+  }
+
+  function actBlock(i) {
+    var box = node("section", "act-block");
+    if (i === 4) { box.appendChild(comparisonView()); return box; }
+    box.appendChild(cardsFor(i, chunk()));
+    return box;
+  }
+
+  function renderStage() {
+    if (!state.result) return;
+    renderQuote();
+    var tabs = $("tabs"); tabs.textContent = "";
+    ACTS.forEach(function (name, i) {
+      var b = node("button", "tab", (i < 4 ? "ACT" + (i + 1) + " " : "") + name);
+      b.type = "button";
+      if (!state.all && i === state.act) b.setAttribute("aria-current", "step");
+      b.addEventListener("click", function () { state.all = false; state.act = i; renderStage(); $("act-title").focus(); });
+      tabs.appendChild(b);
+    });
+    var total = state.result.characters.length, pages = Math.ceil(total / 4);
+    $("pager").hidden = pages <= 1;
+    $("page-label").textContent = (state.page + 1) + " / " + pages + " ページ（4人ずつ）";
+    $("page-prev").disabled = state.page === 0;
+    $("page-next").disabled = state.page >= pages - 1;
+    $("prev").disabled = !state.all && state.act === 0;
+    $("next").disabled = !state.all && state.act === ACTS.length - 1;
+    $("all").textContent = state.all ? "1幕ずつ見る" : "すべて表示";
+
+    var title = $("act-title"), act = $("act");
+    act.textContent = "";
+    if (state.all) {
+      title.textContent = "すべての幕";
+      ACTS.forEach(function (name, i) {
+        act.appendChild(node("h3", "act-h", (i < 4 ? "ACT" + (i + 1) + " " : "") + name));
+        act.appendChild(actBlock(i));
+      });
+    } else {
+      title.textContent = (state.act < 4 ? "ACT" + (state.act + 1) + " " : "") + ACTS[state.act];
+      act.appendChild(actBlock(state.act));
+    }
+  }
+
+  function go(d) { state.act = Math.max(0, Math.min(ACTS.length - 1, state.act + d)); renderStage(); $("act-title").focus(); }
+  $("prev").addEventListener("click", function () { go(-1); });
+  $("next").addEventListener("click", function () { go(1); });
+  $("all").addEventListener("click", function () { state.all = !state.all; renderStage(); });
+  $("page-prev").addEventListener("click", function () { state.page--; renderStage(); });
+  $("page-next").addEventListener("click", function () { state.page++; renderStage(); });
+  $("stage").addEventListener("keydown", function (e) {
+    if (e.target.tagName === "TEXTAREA" || state.all) return;
+    if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1);
+  });
+})();

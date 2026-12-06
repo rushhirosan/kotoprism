@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>コトプリズム（KotoPrism）</title>
+  <meta name="description" content="コトプリズム（KotoPrism）: 解釈の多様性を楽しむAIシアター。ひとつの言葉、十人十色。">
+  <meta property="og:title" content="コトプリズム（KotoPrism）">
+  <meta property="og:description" content="ひとつの言葉、十人十色。 One sentence. Many worlds.">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <h1>コトプリズム <span class="en">KotoPrism</span></h1>
+    <p class="tagline">ひとつの言葉、十人十色。 <span class="en">One sentence. Many worlds.</span></p>
+  </header>
+
+  <main>
+    <section class="panel" aria-labelledby="input-h">
+      <h2 id="input-h">お題を入れてみよう</h2>
+      <p class="notice" id="privacy-notice">
+        入力した文は、AI（さくらのAI Engine）へ送信されます。個人情報・機密情報は入力しないでください。
+        登場するのはAIが描く架空の人物です。実在の人物の診断や、人間の反応の予測・証明はしません。
+        全員が同じ解釈になることも、ふつうの結果です。
+      </p>
+
+      <form id="form" novalidate>
+        <div class="field">
+          <span class="label" id="topics-l">お題の例（選ぶと入力欄に入ります。自由に編集できます）</span>
+          <div class="chips" id="topics" role="group" aria-labelledby="topics-l"></div>
+        </div>
+
+        <div class="field">
+          <label for="text" class="label">お題（1〜200文字）</label>
+          <textarea id="text" rows="3" maxlength="400" aria-describedby="count privacy-notice"></textarea>
+          <div class="count" id="count" aria-live="off">0 / 200</div>
+        </div>
+
+        <div class="field">
+          <label for="context" class="label">場面</label>
+          <select id="context">
+            <option value="none">指定なし</option>
+            <option value="work">仕事</option>
+            <option value="daily">日常</option>
+            <option value="family">家庭</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="guess" class="label">自分ならどう受け取る？（任意・この端末内だけに残り、送信されません）</label>
+          <textarea id="guess" rows="2" maxlength="300"></textarea>
+        </div>
+
+        <fieldset class="field">
+          <legend class="label">登場する4人を選ぶ <span id="cast-count" aria-live="polite">0 / 4</span></legend>
+          <div class="cast-grid" id="cast"></div>
+        </fieldset>
+
+        <button type="submit" id="submit" class="primary" disabled>上演する</button>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section id="stage" class="panel" aria-labelledby="stage-h" hidden>
+      <h2 id="stage-h">舞台</h2>
+      <div class="quote" id="quote"></div>
+      <p class="notice small">AIが描いた架空の人物の反応です。実在の人物や人間の反応を予測・証明するものではありません。</p>
+
+      <div class="tabs" role="group" aria-label="幕の切り替え" id="tabs"></div>
+      <div class="nav">
+        <button type="button" id="prev">前へ</button>
+        <button type="button" id="next">次へ</button>
+        <button type="button" id="all">すべて表示</button>
+      </div>
+      <div class="pager" id="pager" hidden>
+        <button type="button" id="page-prev">前の4人</button>
+        <span id="page-label" aria-live="polite"></span>
+        <button type="button" id="page-next">次の4人</button>
+      </div>
+      <h3 id="act-title" tabindex="-1" aria-live="polite"></h3>
+      <div id="act"></div>
+    </section>
+
+    <section id="extras" class="panel" aria-labelledby="extras-h" hidden>
+      <h2 id="extras-h">発見と再演</h2>
+      <h3>しるしをつけた視点</h3>
+      <p class="small">「解釈」の幕で、意外だと思った視点にしるしをつけられます（この端末内だけ・追加の通信なし）。</p>
+      <ul id="marks" class="marks"></ul>
+      <p id="memo" class="memo" hidden></p>
+
+      <h3>言い換えて再演</h3>
+      <p class="small">文だけを変えて、場面・登場人物・モデル・生成方式・プロンプト版は同じ条件で、あらためて独立に生成します（AIには前回の結果を渡しません）。</p>
+      <label for="replay-text" class="label">言い換えた文（1〜200文字）</label>
+      <textarea id="replay-text" rows="2" maxlength="400"></textarea>
+      <div class="count" id="replay-count">0 / 200</div>
+      <button type="button" id="replay-btn" class="primary" disabled>同じ条件で再演する</button>
+      <p id="replay-status" class="status" role="status" aria-live="polite"></p>
+
+      <div id="runs-wrap" hidden>
+        <h3>これまでの上演</h3>
+        <div class="tabs" id="runs" role="group" aria-label="上演の切り替え"></div>
+        <div id="diff"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>コトプリズム（KotoPrism）／ キャストはオリジナルの創作上の視点で、公式の診断や行動予測ではありません。</p>
+  </footer>
+
+  <script type="application/json" id="cast-data">{{ cast | tojson }}</script>
+  <script src="{{ url_for('static', filename='avatars.js') }}"></script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

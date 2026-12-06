@@ -1,0 +1,162 @@
+[
+  {
+    "id": "ISTJ",
+    "lens": "内省して考える・具体的な事実に注目・論理や整合性を重視・計画と明確さを好む",
+    "display_name": "計画家",
+    "avatar": {
+      "shape": "rounded-square",
+      "color": "#6495C7",
+      "accessory": "dot"
+    }
+  },
+  {
+    "id": "ISTP",
+    "lens": "内省して考える・具体的な事実に注目・論理や整合性を重視・柔軟性と選択肢を好む",
+    "display_name": "職人",
+    "avatar": {
+      "shape": "circle",
+      "color": "#C4A04C",
+      "accessory": "dot"
+    }
+  },
+  {
+    "id": "ISFJ",
+    "lens": "内省して考える・具体的な事実に注目・人への影響や価値を重視・計画と明確さを好む",
+    "display_name": "守護者",
+    "avatar": {
+      "shape": "triangle",
+      "color": "#66A67A",
+      "accessory": "dot"
+    }
+  },
+  {
+    "id": "ISFP",
+    "lens": "内省して考える・具体的な事実に注目・人への影響や価値を重視・柔軟性と選択肢を好む",
+    "display_name": "表現者",
+    "avatar": {
+      "shape": "capsule",
+      "color": "#D979A2",
+      "accessory": "dot"
+    }
+  },
+  {
+    "id": "INTJ",
+    "lens": "内省して考える・可能性や背景に注目・論理や整合性を重視・計画と明確さを好む",
+    "display_name": "戦略家",
+    "avatar": {
+      "shape": "rounded-square",
+      "color": "#9575CD",
+      "accessory": "stripe"
+    }
+  },
+  {
+    "id": "INTP",
+    "lens": "内省して考える・可能性や背景に注目・論理や整合性を重視・柔軟性と選択肢を好む",
+    "display_name": "探究者",
+    "avatar": {
+      "shape": "circle",
+      "color": "#527FAD",
+      "accessory": "stripe"
+    }
+  },
+  {
+    "id": "INFJ",
+    "lens": "内省して考える・可能性や背景に注目・人への影響や価値を重視・計画と明確さを好む",
+    "display_name": "洞察者",
+    "avatar": {
+      "shape": "triangle",
+      "color": "#4D9B91",
+      "accessory": "stripe"
+    }
+  },
+  {
+    "id": "INFP",
+    "lens": "内省して考える・可能性や背景に注目・人への影響や価値を重視・柔軟性と選択肢を好む",
+    "display_name": "理想家",
+    "avatar": {
+      "shape": "capsule",
+      "color": "#77AC65",
+      "accessory": "stripe"
+    }
+  },
+  {
+    "id": "ESTJ",
+    "lens": "対話しながら考える・具体的な事実に注目・論理や整合性を重視・計画と明確さを好む",
+    "display_name": "実務家",
+    "avatar": {
+      "shape": "rounded-square",
+      "color": "#5274A3",
+      "accessory": "star"
+    }
+  },
+  {
+    "id": "ESTP",
+    "lens": "対話しながら考える・具体的な事実に注目・論理や整合性を重視・柔軟性と選択肢を好む",
+    "display_name": "行動家",
+    "avatar": {
+      "shape": "circle",
+      "color": "#DB9148",
+      "accessory": "star"
+    }
+  },
+  {
+    "id": "ESFJ",
+    "lens": "対話しながら考える・具体的な事実に注目・人への影響や価値を重視・計画と明確さを好む",
+    "display_name": "協調者",
+    "avatar": {
+      "shape": "triangle",
+      "color": "#B879A9",
+      "accessory": "star"
+    }
+  },
+  {
+    "id": "ESFP",
+    "lens": "対話しながら考える・具体的な事実に注目・人への影響や価値を重視・柔軟性と選択肢を好む",
+    "display_name": "演出家",
+    "avatar": {
+      "shape": "capsule",
+      "color": "#E4B951",
+      "accessory": "star"
+    }
+  },
+  {
+    "id": "ENTJ",
+    "lens": "対話しながら考える・可能性や背景に注目・論理や整合性を重視・計画と明確さを好む",
+    "display_name": "指揮者",
+    "avatar": {
+      "shape": "rounded-square",
+      "color": "#7957A7",
+      "accessory": "ring"
+    }
+  },
+  {
+    "id": "ENTP",
+    "lens": "対話しながら考える・可能性や背景に注目・論理や整合性を重視・柔軟性と選択肢を好む",
+    "display_name": "発明家",
+    "avatar": {
+      "shape": "circle",
+      "color": "#A66CC0",
+      "accessory": "ring"
+    }
+  },
+  {
+    "id": "ENFJ",
+    "lens": "対話しながら考える・可能性や背景に注目・人への影響や価値を重視・計画と明確さを好む",
+    "display_name": "支援者",
+    "avatar": {
+      "shape": "triangle",
+      "color": "#4DA68B",
+      "accessory": "ring"
+    }
+  },
+  {
+    "id": "ENFP",
+    "lens": "対話しながら考える・可能性や背景に注目・人への影響や価値を重視・柔軟性と選択肢を好む",
+    "display_name": "冒険家",
+    "avatar": {
+      "shape": "capsule",
+      "color": "#D97964",
+      "accessory": "ring"
+    }
+  }
+]

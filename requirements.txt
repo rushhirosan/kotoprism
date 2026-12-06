@@ -1,0 +1,4 @@
+flask>=3.1
+jsonschema>=4.25
+pytest>=9.0
+gunicorn>=22

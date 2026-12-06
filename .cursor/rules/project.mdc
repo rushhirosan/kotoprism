@@ -1,0 +1,5 @@
+---
+description: KotoPrism common project constraints
+alwaysApply: true
+---
+AGENTS.md を最初に読み、必須制約として従う。docs/TASKS.md と HANDOFF.md から再開する。対象仕様とACを確認してから編集する。秘密を露出させない。

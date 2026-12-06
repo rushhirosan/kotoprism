@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "characters",
+    "comparison"
+  ],
+  "properties": {
+    "characters": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "interpretation",
+          "emotion",
+          "action",
+          "reason",
+          "emotion_label",
+          "outcome",
+          "action_icon",
+          "evidence"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "ISTJ",
+              "ISTP",
+              "ISFJ",
+              "ISFP",
+              "INTJ",
+              "INTP",
+              "INFJ",
+              "INFP",
+              "ESTJ",
+              "ESTP",
+              "ESFJ",
+              "ESFP",
+              "ENTJ",
+              "ENTP",
+              "ENFJ",
+              "ENFP"
+            ]
+          },
+          "interpretation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "emotion": {
+            "enum": [
+              "neutral",
+              "curious",
+              "confused",
+              "happy",
+              "concerned",
+              "focused"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "emotion_label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "outcome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "action_icon": {
+            "enum": [
+              "think",
+              "ask",
+              "create",
+              "share",
+              "wait",
+              "other"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "maxItems": 4,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "minItems": 4,
+          "maxItems": 4
+        },
+        {
+          "minItems": 16,
+          "maxItems": 16
+        }
+      ]
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "axes"
+      ],
+      "properties": {
+        "axes": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "label",
+              "evidence",
+              "cells"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^(deadline|deliverable|audience|channel|scope|quality|priority|meaning|other_[a-z0-9_]{1,24})$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "evidence": {
+                "type": "array",
+                "maxItems": 4,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "cells": {
+                "type": "array",
+                "minItems": 4,
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "value",
+                    "state",
+                    "group"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "enum": [
+                        "ISTJ",
+                        "ISTP",
+                        "ISFJ",
+                        "ISFP",
+                        "INTJ",
+                        "INTP",
+                        "INFJ",
+                        "INFP",
+                        "ESTJ",
+                        "ESTP",
+                        "ESFJ",
+                        "ESFP",
+                        "ENTJ",
+                        "ENTP",
+                        "ENFJ",
+                        "ENFP"
+                      ]
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "state": {
+                      "enum": [
+                        "known",
+                        "unknown",
+                        "not_applicable"
+                      ]
+                    },
+                    "group": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 40
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
