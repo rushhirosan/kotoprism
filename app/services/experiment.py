@@ -34,23 +34,45 @@ def fingerprint(cfg, context, cast_ids):
 def character_user_prompt(cast_id, context, text):
     """個別生成: 当人の設定と入力のみ。他キャストの設定・出力は含めない（AC-025）。"""
     data = {"id": cast_id, "lens": v.PERSONAS[cast_id]["lens"], "context": context, "text": text}
-    return f"次のJSONデータを分析対象として、スキーマに適合するJSONのみを返してください。\nschema: {CHARACTER_SCHEMA}\ndata: {json.dumps(data, ensure_ascii=False)}"
+    # 「分析」だけだと {"result":[]} を返す事例があるため、返す形を明示（system.md v0.2 は維持）
+    return (
+        "data の人物視点で、schema のキーをすべて持つ JSON オブジェクトを1つだけ返してください。"
+        "配列や result/data での包みは禁止。evidence は text の完全一致部分文字列のみ（なければ []）。\n"
+        f"schema: {CHARACTER_SCHEMA}\ndata: {json.dumps(data, ensure_ascii=False)}"
+    )
 
 
 def comparison_user_prompt(context, text, characters):
     data = {"context": context, "text": text, "results": characters}
-    return f"次のJSONデータを分析対象として、スキーマに適合するJSONのみを返してください。\nschema: {COMPARISON_SCHEMA}\ndata: {json.dumps(data, ensure_ascii=False)}"
+    return (
+        "data の仮想結果を比較し、schema に適合する JSON オブジェクトを1つだけ返してください。"
+        "配列や result での包みは禁止。軸がなければ {\"axes\":[]}。evidence は text の完全一致部分文字列のみ。\n"
+        f"schema: {COMPARISON_SCHEMA}\ndata: {json.dumps(data, ensure_ascii=False)}"
+    )
 
 
 def parse_json(raw):
-    s = raw.strip()
+    s = (raw or "").strip()
+    if not s:
+        raise v.InvalidAIOutput("AI出力が空です")
     if s.startswith("```"):  # コードフェンスのみ許容。それ以外の不正は破棄
         s = s.strip("`")
         s = s[4:] if s.lower().startswith("json") else s
+        s = s.strip()
     try:
-        return json.loads(s)
+        obj = json.loads(s)
     except ValueError:
-        raise v.InvalidAIOutput("AI出力がJSONではありません") from None
+        # 前後の余分な文字がある場合、最初のオブジェクトだけ試す（比較応答のゆらぎ）
+        a, b = s.find("{"), s.rfind("}")
+        if a < 0 or b <= a:
+            raise v.InvalidAIOutput("AI出力がJSONではありません") from None
+        try:
+            obj = json.loads(s[a : b + 1])
+        except ValueError:
+            raise v.InvalidAIOutput("AI出力がJSONではありません") from None
+    if not isinstance(obj, dict):
+        raise v.InvalidAIOutput("AI出力がJSONオブジェクトではありません")
+    return obj
 
 
 class Generator:
@@ -79,8 +101,9 @@ class Generator:
             return v.validate_result({"characters": characters, "comparison": comparison})
         except UpstreamError as e:
             raise GenerationError(e.code, "AIサービスの呼出に失敗しました。手動で再試行してください") from None
-        except v.InvalidAIOutput:
-            raise GenerationError("INVALID_AI_OUTPUT", "AI出力が不正でした。手動で再試行してください") from None
+        except v.InvalidAIOutput as e:
+            # e は契約違反の短文のみ（AI本文を含まない）。ログ用に code へ載せず message は固定。
+            raise GenerationError("INVALID_AI_OUTPUT", "AI出力が不正でした。手動で再試行してください") from e
 
 
 class SentCounter:

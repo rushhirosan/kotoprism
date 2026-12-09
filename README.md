@@ -17,5 +17,5 @@
 ## 開発・実行（v0.3 実装）
 - 依存: `python3 -m pip install -r requirements.txt`。テスト: `python3 -I -m pytest -q`（AIはモック。ブラウザ試験は実Chrome、無ければskip）。
 - UI確認（モックAI・実API不使用）: `python3 -I scripts/dev_mock_server.py 5055` → http://localhost:5055
-- 実API: `.env.example` を参考に環境変数を設定（`.env` はGit管理外）。T01プローブは `scripts/t01_probe.py`（既定ドライラン、`--execute --max-calls N` で実行）。
+- 実API: `.env.example` をコピーして `.env` を作り `SAKURA_AI_API_KEY` を設定（Git管理外）。`Config.from_env()` / `t01_probe.py` が `.env` を自動読込（既存の環境変数は上書きしない）。T01プローブは `scripts/t01_probe.py`（既定ドライラン、`--execute --max-calls N` で実行）。
 - デプロイ雛形: `deploy/README.md`（未実施）。

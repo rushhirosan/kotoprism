@@ -59,6 +59,10 @@ def perform():
     except GenerationError as e:
         budget.release(token, n - counter.n)
         status = {"UPSTREAM_LIMIT": 429, "UPSTREAM_TIMEOUT": 504}.get(e.code, 502)
+        cause = type(e.__cause__).__name__ if e.__cause__ else ""
+        detail = str(e.__cause__) if isinstance(e.__cause__, v.InvalidAIOutput) else ""
+        # AI本文は載せない。契約違反の短文または型名のみ。
+        current_app.logger.warning("perform gen err rid=%s code=%s cause=%s detail=%s", rid, e.code, cause, detail)
         return _error(e.code, str(e), status, rid)
     except Exception as e:
         budget.release(token, n - counter.n)

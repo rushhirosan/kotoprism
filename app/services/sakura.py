@@ -26,6 +26,8 @@ class SakuraClient:
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
+            # ADR-0004 / T01-C: オブジェクトJSONを強制（配列・空応答のばらつきを抑える）
+            "response_format": {"type": "json_object"},
         }
         req = urllib.request.Request(
             self.base_url + "/chat/completions",

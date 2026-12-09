@@ -91,25 +91,34 @@ def bad_cells(ids, **kw):
 @pytest.mark.parametrize("client", [
     MockClient(raw="not json"),
     MockClient(raw="[]"),
-    MockClient(char_over={"emotion": "angry"}),
     MockClient(char_over={"interpretation": ""}),
-    MockClient(char_over={"evidence": ["入力にない文"]}),
     MockClient(char_over={"id": "ENFP"}),  # 要求IDと不一致
-    MockClient(char_over={"evidence": ["金曜日15時まで", "金曜日15時まで"]}),
     MockClient(comparison_obj=comparison(CAST[:3])),  # セル不足
     MockClient(comparison_obj=comparison(CAST[:3] + ["ENFP"])),  # キャスト集合不一致
-    MockClient(comparison_obj={"axes": [{"key": "deadline", "label": "期限", "evidence": [], "cells": bad_cells(CAST, group=None)}]}),
-    MockClient(comparison_obj={"axes": [{"key": "deadline", "label": "期限", "evidence": [],
-                                         "cells": bad_cells(CAST, state="unknown")}]}),  # unknownでgroup非null
-    MockClient(comparison_obj={"axes": [comparison(CAST)["axes"][0]] * 2}),  # key重複
-    MockClient(comparison_obj={"axes": [dict(comparison(CAST)["axes"][0], evidence=["捏造"])]}),
-    MockClient(comparison_obj={"axes": [dict(comparison(CAST)["axes"][0], key="BAD KEY")]}),
 ])
 def test_invalid_ai_output_rejected(make_app, client):
     app, _ = make_app(client)
     r = post(app, body())
     assert r.status_code == 502 and r.json["error"]["code"] == "INVALID_AI_OUTPUT"
     assert "result" not in r.json
+
+
+@pytest.mark.parametrize("client", [
+    MockClient(char_over={"emotion": "angry"}),  # → neutral
+    MockClient(char_over={"evidence": ["入力にない文"]}),  # → []
+    MockClient(char_over={"evidence": ["金曜日15時まで", "金曜日15時まで"]}),  # unique
+    MockClient(comparison_obj={"axes": [{"key": "deadline", "label": "期限", "evidence": [], "cells": bad_cells(CAST, group=None)}]}),
+    MockClient(comparison_obj={"axes": [{"key": "deadline", "label": "期限", "evidence": [],
+                                         "cells": bad_cells(CAST, state="unknown")}]}),
+    MockClient(comparison_obj={"axes": [comparison(CAST)["axes"][0]] * 2}),  # 重複keyは先頭のみ
+    MockClient(comparison_obj={"axes": [dict(comparison(CAST)["axes"][0], evidence=["捏造"])]}),
+    MockClient(comparison_obj={"axes": [dict(comparison(CAST)["axes"][0], key="BAD KEY")]}),  # 軸破棄→空
+])
+def test_ai_output_normalized_accepted(make_app, client):
+    """ADR-0005: 直せるゆらぎは正規化して受理する。"""
+    app, _ = make_app(client)
+    r = post(app, body())
+    assert r.status_code == 200 and "result" in r.json
 
 
 def test_code_fence_json_tolerated(make_app):

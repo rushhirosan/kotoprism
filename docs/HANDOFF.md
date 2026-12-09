@@ -1,9 +1,56 @@
 # 引き継ぎ
-状態: 仕様v0.3（名称更新）。本パックには実装コード・実API検証結果は含まれない。別環境での進捗は未確認。未着手ならT01、既存実装があれば状態を確認して再開。APIキーは各PCで別途設定。
+状態: 仕様v0.3。T01実測済。**/release --ship は NO-GO**（EVIDENCE RG-2026-12-09）。未出荷。
 開始: git pull → AGENTS.md → TASKS.md → 対象仕様。
 終了: 実装・テスト結果・変更ファイル・未解決事項・次のタスクをここに記録し、秘密を除外してcommit/push。
 
 名称: コトプリズム / KotoPrism、プロジェクト名 kotoprism。v0.2の実装要件と契約は維持。プロンプト版はv0.2のまま。公開前に商標・利用条件・ドメインを確認する。
+
+## 2026-12-09 作業記録（/release コマンド）
+- 追加: `.cursor/commands/release.md`、`scripts/release.sh`（pytest+秘密検査、`--ship`/`--push`/`--deploy`）、`deploy/deploy_vps.sh`（sync+restart）。
+- `--ship` = 自動コミット → `origin main` → さくら VPS お試し反映。Release gate 合格とは別。
+- 次: ユーザーが `/release` または `./scripts/release.sh --ship` で運用。
+
+## 2026-12-09 作業記録（INVALID_AI_OUTPUT 続き）
+- 追加原因: (1) `{"result":[]}` など形崩れ (2) 根拠の非一致引用 (3) **比較が max_tokens=1500 で `finish_reason=length` 切断** → JSON不正。
+- 対応: ADR-0004/0005、出力正規化、user組み立て明確化、`max_tokens` 既定 3000。実API連続3上演成功（ローカル）。pytest 45 passed（当該）。
+- 試用: http://127.0.0.1:5056/ 。VPSは `./deploy/sync_to_vps.sh` + `sudo systemctl restart kotoprism` が必要。
+- 次: VPS反映・再試演。
+
+## 2026-12-09 作業記録（INVALID_AI_OUTPUT）
+- 原因: 個別生成の並行呼出で、まれに `content` が `[]` になり契約検証で上演全体が 502。
+- 対応: ADR-0004、`response_format=json_object`、非オブジェクト拒否、ログに契約違反短文。pytest 51 passed。ローカル `5056` に反映済。
+- VPS反映: 手元で `./deploy/sync_to_vps.sh` → `sudo systemctl restart kotoprism`（または `ship_trial.sh`）。上限上げは別途 `bump_trial_client_limit.sh 40`。
+- 次: VPSへ同期して再試演。比較空軸は別途。
+
+## 2026-12-09 作業記録（クライアント日次上限・お試し）
+- 症状: VPS で `RATE_LIMIT`（本日の利用回数の上限）。`CLIENT_DAILY_LIMIT=10` かつ上演=5呼出 → 実質2回/日。
+- 対応: ローカル `.env` を `CLIENT_DAILY_LIMIT=40` に変更（Git外）し、ローカル予算DBをクリア。実APIは `python3 -I scripts/dev_server.py 5056`。
+- VPS: エージェントから sudo 不可のため `deploy/bump_trial_client_limit.sh` を追加。手元で `./deploy/bump_trial_client_limit.sh 40`（sudo 対話あり）。仕様の暫定値10は未変更（お試しenvのみ）。
+- 次: 手元で VPS 上限上げ → 続きの試演。比較空軸の確認は別途。
+
+## 2026-12-09 作業記録（VPS 実API 標準上演 E2E）
+- `http://153.126.183.159/` で実API上演: お題「普通にして」/日常/標準4人。ACT1〜4・比較・すべて表示まで確認。
+- 個別4人の解釈・行動・結果は表示成功。比較は軸なし（空軸メッセージ）。詳細 EVIDENCE E2E-2026-12-09。
+- 次: 比較が空になりやすいケースの確認（T02/比較側）、HTTPS、実機スマホ、BR-002。Release gate は引き続き NO-GO。
+
+## 2026-12-09 作業記録（VPS SSH成功・デプロイ手順）
+- SSH成功: Ubuntu 26.04 / ユーザー `ubuntu` / `153.126.183.159`（公開鍵）。
+- 追加: `deploy/ship_trial.sh`（sync+bootstrap+APIキー投入の一発）。エージェント環境からは outbound SSH 不可のため、**手元ターミナルで実行が必要**。
+- 実行: `cd .../kotoprism && ./deploy/ship_trial.sh` → `http://153.126.183.159/`
+- Release gate / HTTPS は未。お試し HTTP 暫定。
+
+## 2026-12-09 作業記録（release gate / --ship）
+- 実施: ACCEPTANCE Release gate 点検、`pytest` 51 passed / 19 skipped、秘密検査（`.env` 非追跡）、BR-001 表記ざっと確認。
+- 判定: **NO-GO・未出荷**。主ブロッカー: HTTPS/公開デモ未、BR-002未、T02未、実APIでの標準上演E2E未、実機スマホ未、安全フィルタ未。
+- 次（出荷に必要な順の目安）: (1) T02計画承認→実測 (2) 実APIで標準上演E2Eを記録 (3) BR-002 (4) VPS+HTTPS (5) 実機スマホ (6) 再ゲート。
+
+## 2026-12-08 作業記録（.env 組み込み・T01 実測）
+- 追加/変更: `load_dotenv`、`dev_server.py`、`run_t01_local.sh`、`tests/test_config.py`、`t01_probe` の Flask 非依存読込。
+- キー: `.env` の `SAKURA_AI_API_KEY`（Git外）。
+- T01-C（手元）: P1/P3/P4/P5=200 で JSON 可。P2 `json_schema`=400（`uniqueItems` 未実装）。モデル `gpt-oss-120b`。SSL は Certificates.command 後に成功。詳細は EVIDENCE。
+- 方針（変更提案のみ・未適用）: 構造化はプロンプト+検証を維持。`json_object` は使えるが必須化は ADR 待ち。`json_schema` は使わない。
+- 未解決: T02 呼出計画の承認、エージェントからさくらAPI不可、VPS未、安全フィルタ TBD。
+- 次: T02 計画表（個別4+比較1=5 / 一括案の呼出数・成功条件）を提示して承認 → 実測。
 
 ## 2026-12-05 作業記録（T01途中）
 - 実装状況確認: 実装コードなし（docs/contracts/prompts/dataのみ、git未コミット）。

@@ -16,6 +16,18 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_dotenv():
+    """app パッケージを import せずに .env を読む（Flask 非依存）。"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("kp_config", ROOT / "app" / "config.py")
+    mod = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(mod)
+    mod.load_dotenv()
+
+
 SYSTEM = (ROOT / "prompts" / "system.md").read_text(encoding="utf-8")
 SCHEMA = json.loads((ROOT / "contracts" / "character.schema.json").read_text(encoding="utf-8"))
 PERSONAS = {p["id"]: p for p in json.loads((ROOT / "data" / "personas.json").read_text(encoding="utf-8"))}
@@ -86,6 +98,7 @@ def main():
     ap.add_argument("--timeout", type=float, default=45)
     a = ap.parse_args()
 
+    load_dotenv()
     base_url = os.environ.get("SAKURA_AI_BASE_URL", "https://api.ai.sakura.ad.jp/v1")
     model = os.environ.get("SAKURA_AI_MODEL", "gpt-oss-120b")
     steps = plan(model)
@@ -100,7 +113,7 @@ def main():
         return 2
     key = os.environ.get("SAKURA_AI_API_KEY", "")
     if not key:
-        print("SAKURA_AI_API_KEY 未設定", file=sys.stderr)
+        print("SAKURA_AI_API_KEY 未設定（.env または環境変数）", file=sys.stderr)
         return 2
 
     for sid, desc, body in steps:
