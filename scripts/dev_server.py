@@ -17,4 +17,6 @@ if __name__ == "__main__":
         sys.exit(2)
     # キー本体は出さない
     print(f"listening http://127.0.0.1:{port} model={cfg.model}", file=sys.stderr)
-    create_app(cfg).run(port=port)
+    app = create_app(cfg)
+    app.config["TEMPLATES_AUTO_RELOAD"] = True  # 起動したままでも index.html の変更を反映（app.js と食い違わない）
+    app.run(port=port)

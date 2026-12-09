@@ -15,4 +15,6 @@ from conftest import MockClient  # noqa: E402
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 5055
     cfg = Config(api_key="mock", db_path=str(Path(tempfile.mkdtemp()) / "b.sqlite"), client_daily_limit=1000, daily_limit=1000)
-    create_app(cfg, client=MockClient(char_over={"emotion": "happy"})).run(port=port)
+    app = create_app(cfg, client=MockClient(char_over={"emotion": "happy"}))
+    app.config["TEMPLATES_AUTO_RELOAD"] = True  # 起動したままでも index.html の変更を反映（app.js と食い違わない）
+    app.run(port=port)

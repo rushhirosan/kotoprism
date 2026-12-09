@@ -87,24 +87,60 @@ def test_four_acts_no_extra_api_and_no_overflow(browser, site):
     page.on("request", lambda r: reqs.append(r.url) if "/api/" in r.url else None)
     perform(page)
     assert len(reqs) == 1
+    assert not page.is_visible("#input")  # 舞台の画面へ切り替わる
     titles = []
     for i in range(5):
+        page.click(f"#tabs .tab >> nth={i}")
         titles.append(page.inner_text("#act-title"))
         assert no_hscroll(page)
         page.screenshot(path=f"/tmp/kp_act{i + 1}.png", full_page=True)
-        if i < 4:
-            page.click("#next")
     assert titles[0].startswith("ACT1") and titles[3].startswith("ACT4") and titles[4] == "比較"
-    page.click("#all")
-    assert no_hscroll(page)
-    assert len(reqs) == 1  # 幕の切替・比較・一括表示で追加APIなし
-    assert page.locator(".card").count() == 16 and page.locator(".axis").count() == 1
+    assert len(reqs) == 1  # 幕の切替・比較で追加APIなし
+    assert page.locator(".row").count() == 4 and page.locator("#compare .axis").count() == 1
+    assert page.locator(".row .sum").count() == 16  # 比較の段では各行に受け取り方・気持ち・行動・結果のまとめ
 
 
 def test_all_four_cards_visible_per_act(browser, site):
     page = open_page(browser, site)
     perform(page)
-    assert page.locator(".card").count() == 4
+    assert page.locator(".row").count() == 4
+
+
+def test_autoplay_advances_rows_and_act1_is_not_repeated_text(browser, site):
+    """ADR-0008: 4人の行が並び、幕が自動で切り替わる。ACT1 は同じ文の吹き出しを出さない。"""
+    page = open_page(browser, site, reduced_motion="no-preference")
+    page.fill("#guess", "期限だけ見る")
+    perform(page)
+    assert page.inner_text("#act-title").startswith("ACT1")
+    assert page.locator(".row .bubble.listening").count() == 4 and "お題を聞いています" not in page.inner_text("#act")
+    assert "同じ言葉を受け取りました" in page.inner_text("#act-caption")
+    assert "期限だけ見る" in page.inner_text("#act-caption .memo")
+    page.wait_for_selector("#act-title:has-text('ACT2')", timeout=6000)
+    assert page.locator(".row .bubble").count() == 4 and page.inner_text("#play").endswith("一時停止")
+    page.click("#play")  # 一時停止すると進まない
+    page.wait_for_timeout(300)
+    assert page.inner_text("#play").endswith("再生")
+    page.click("#skip")
+    assert page.inner_text("#act-title") == "比較" and page.is_visible("#compare")
+
+
+def test_back_returns_to_input_and_browser_back_works(browser, site):
+    page = open_page(browser, site)
+    perform(page)
+    page.click("#back")
+    page.wait_for_selector("#input:not([hidden])")
+    assert not page.is_visible("#stage") and page.is_visible("#to-stage")
+    page.click("#to-stage")
+    assert page.is_visible("#stage")
+    page.go_back()
+    page.wait_for_selector("#input:not([hidden])")
+
+
+def test_reduced_motion_does_not_autoplay(browser, site):
+    page = open_page(browser, site, reduced_motion="reduce")
+    perform(page)
+    page.wait_for_timeout(3200)
+    assert page.inner_text("#act-title").startswith("ACT1") and page.inner_text("#play").endswith("再生")
 
 
 def test_ai_output_is_text_not_html(browser, site):
@@ -132,7 +168,7 @@ def test_evidence_highlight_and_no_evidence_label(browser, cfg):
     try:
         page = open_page(browser, url)
         perform(page)
-        page.click("#tabs .tab >> nth=1")
+        page.click("#skip")  # 根拠は比較の段のまとめで示す
         assert page.locator("#act .guess").count() == 4  # 「根拠なし（推測）」
         assert "根拠なし" in page.inner_text("#act")
     finally:
@@ -142,7 +178,7 @@ def test_evidence_highlight_and_no_evidence_label(browser, cfg):
 def test_evidence_mark_shown(browser, site):
     page = open_page(browser, site)
     perform(page)
-    page.click("#tabs .tab >> nth=1")
+    page.click("#tabs .tab >> nth=4")
     assert page.locator("#act mark").first.inner_text() == "金"[0:1] + "曜"  # モックはtext[:2]
 
 
@@ -168,13 +204,15 @@ def test_error_keeps_input_and_previous_result(browser, cfg):
         perform(page, "大丈夫だよ")
         before = page.inner_text("#quote")
         client.error = UpstreamError("UPSTREAM_LIMIT", "x")
+        page.click("#back")
         page.fill("#text", "別の言葉")
         page.click("#submit")
         page.wait_for_selector("#status.error")
         assert "混み合って" in page.inner_text("#status")
         assert page.input_value("#text") == "別の言葉"  # 入力保持
-        assert page.inner_text("#quote") == before and page.is_visible("#stage")  # 旧結果保持
         assert page.is_enabled("#submit")  # 手動再試行可
+        page.click("#to-stage")  # 旧結果保持
+        assert page.inner_text("#quote") == before and page.is_visible("#stage")
     finally:
         srv.shutdown()
 
@@ -182,14 +220,15 @@ def test_error_keeps_input_and_previous_result(browser, cfg):
 def test_keyboard_arrow_navigation_and_focus(browser, site):
     page = open_page(browser, site)
     perform(page)
-    page.focus("#next")
-    page.keyboard.press("Enter")
+    page.focus("#stage-h")
+    page.keyboard.press("ArrowRight")
     assert page.inner_text("#act-title").startswith("ACT2")
     page.keyboard.press("ArrowRight")
     assert page.inner_text("#act-title").startswith("ACT3")
     page.keyboard.press("ArrowLeft")
     assert page.inner_text("#act-title").startswith("ACT2")
-    assert page.evaluate("document.activeElement.id") == "act-title"
+    assert page.locator("#tabs .tab[aria-current=step]").inner_text().startswith("ACT2")
+    assert page.inner_text("#play").endswith("再生")  # 手で動かしたら自動進行は止まる
 
 
 def test_reduced_motion_disables_animation(browser, site):
@@ -207,7 +246,7 @@ def test_csp_blocks_nothing_needed(browser, site):
     page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: errs.append(str(e)))
     perform(page)
-    page.click("#all")
+    page.click("#tabs .tab >> nth=4")
     assert errs == []
 
 
@@ -247,7 +286,7 @@ def test_discovery_mark_no_extra_api_and_shows_reason(browser, site):
     page.on("request", lambda r: reqs.append(r.url) if "/api/" in r.url else None)
     page.fill("#guess", "私なら期限だけ見る")
     perform(page)
-    page.click("#tabs .tab >> nth=1")
+    page.click("#tabs .tab >> nth=4")
     btn = page.locator(".mark-btn").first
     assert btn.get_attribute("aria-pressed") == "false"
     btn.click()
@@ -293,6 +332,7 @@ def test_replay_conditions_changed_is_not_called_replay_and_keeps_result(browser
         assert not page.is_visible("#runs-wrap")  # 履歴（2回目）に混ぜない
         assert page.is_disabled("#replay-btn")
         # 新規実験として実行すると新しい条件で成功し、再演可能に戻る
+        page.click("#back")
         page.fill("#text", "大丈夫ですよ")
         page.click("#submit")
         page.wait_for_selector("#quote:has-text('ですよ')")

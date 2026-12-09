@@ -25,7 +25,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var textEl = $("text"), guessEl = $("guess"), ctxEl = $("context"), submit = $("submit"), statusEl = $("status");
-  var state = { result: null, text: "", context: "none", act: 0, all: false, page: 0, busy: false, fingerprint: null,
+  var state = { result: null, text: "", context: "none", act: 0, page: 0, busy: false, fingerprint: null,
     runs: [], cur: 0, ids: [], marks: {} };
 
   function len(s) { return Array.from(s.trim()).length; }
@@ -122,17 +122,43 @@
       // 新しい実験: これまでの上演の履歴を入れ替える
       state.runs = [{ text: text, result: b.result }];
       state.ids = ids; state.context = context; state.fingerprint = b.conditions_fingerprint; state.marks = {};
-      showRun(0);
       setStatus("上演の準備ができました。");
-      $("act-title").focus();
+      try { showRun(0); } catch (e) {
+        setStatus("舞台を表示できませんでした。ページを再読み込みしてください。（入力はそのまま残っています）", true);
+        throw e;
+      }
     }, function () {});
   }
 
+  // ---- 画面の切り替え（入力 ⇄ 舞台）。ブラウザの戻るでも入力へ戻れる ----
+  function showStage(push) {
+    $("input").hidden = true; $("to-stage").hidden = true;
+    $("stage").hidden = false; $("extras").hidden = false;
+    if (push && !(history.state && history.state.stage)) history.pushState({ stage: true }, "");
+    $("stage").scrollIntoView({ block: "start" });  // ヘッダーを外して4人を1画面に収める
+    $("stage-h").focus({ preventScroll: true });
+  }
+  function showInput() {
+    pause();
+    $("stage").hidden = true; $("extras").hidden = true;
+    $("input").hidden = false; $("to-stage").hidden = !state.result;
+    window.scrollTo(0, 0);
+  }
+  $("back").addEventListener("click", function () {
+    if (history.state && history.state.stage) history.back(); else showInput();
+  });
+  $("to-stage").addEventListener("click", function () { showStage(true); });
+  window.addEventListener("popstate", function (e) {
+    if (e.state && e.state.stage && state.result) showStage(false); else showInput();
+  });
+
   function showRun(i) {
     state.cur = i; state.result = state.runs[i].result; state.text = state.runs[i].text;
-    state.act = 0; state.all = false; state.page = 0;
-    $("stage").hidden = false; $("extras").hidden = false;
+    state.page = 0; state.act = -1;
+    clearTimeout(play.timer);
+    play.on = !REDUCE;  // 動きを減らす設定では自動で進めない
     renderStage(); renderExtras();
+    showStage(true);
   }
 
   // ---- 再演 ----
@@ -156,7 +182,6 @@
         state.runs.push({ text: text, result: b.result });
         showRun(state.runs.length - 1);
         setReplayStatus("再演の結果を追加しました。");
-        $("act-title").focus();
       }, function (e) {
         if (e.code === "CONDITIONS_CHANGED") {
           // 条件が変わったので「同条件の再演」とは呼ばない。新規実験は上のフォームから。
@@ -291,57 +316,54 @@
     q.appendChild(node("span", "quote-text", "「" + state.text + "」"));
   }
 
-  function cardsFor(act, chars) {
-    var wrap = node("div", "cards");
-    chars.forEach(function (ch) {
-      var p = BY_ID[ch.id];
-      var emotion = act === 0 ? "neutral" : ch.emotion;
-      var card = node("article", "card");
-      card.setAttribute("aria-label", p.display_name);
-      var head = node("div", "card-head");
-      head.appendChild(A.avatar(p, emotion, 72));
-      var meta = node("div", "card-meta");
-      meta.appendChild(node("strong", "", p.display_name));
-      meta.appendChild(node("span", "emo", "表情: " + A.EMOTIONS[emotion]));
-      head.appendChild(meta);
-      card.appendChild(head);
-      var bubble = node("div", "bubble");
-      if (act === 0) {
-        bubble.textContent = "お題を聞いています。";
-      } else if (act === 1) {
-        bubble.textContent = ch.interpretation;
-        card.appendChild(bubble);
-        card.appendChild(node("div", "sub", "気持ち: " + ch.emotion_label));
-        card.appendChild(evidenceBlock(ch.evidence));
-        var mb = node("button", "mark-btn", "意外な視点としてしるしをつける");
-        mb.type = "button";
-        mb.setAttribute("aria-pressed", markSet()[ch.id] ? "true" : "false");
-        mb.addEventListener("click", function () {
-          var set = markSet(); set[ch.id] = !set[ch.id];
-          mb.setAttribute("aria-pressed", set[ch.id] ? "true" : "false");
-          renderMarks();
-        });
-        card.appendChild(mb);
-        wrap.appendChild(card); return;
-      } else if (act === 2) {
-        bubble.textContent = ch.action;
-        card.appendChild(bubble);
-        var row = node("div", "action-row");
-        row.appendChild(A.icon(ch.action_icon, 28));
-        row.appendChild(node("span", "", "行動: " + (A.ACTIONS[ch.action_icon] || A.ACTIONS.other)));
-        card.appendChild(row);
-        card.appendChild(node("div", "sub", "前提: " + ch.reason));
-        wrap.appendChild(card); return;
-      } else {
-        bubble.textContent = ch.outcome;
-        card.appendChild(bubble);
-        card.appendChild(node("div", "sub", "AIが描いた仮想の結果です。"));
-        wrap.appendChild(card); return;
-      }
-      card.appendChild(bubble);
-      wrap.appendChild(card);
+  // 舞台: 選んだ人物が縦に並び、各行の吹き出しが幕ごとに切り替わる（ADR-0008）
+  function markButton(ch) {
+    var mb = node("button", "mark-btn", "意外な視点としてしるしをつける");
+    mb.type = "button";
+    mb.setAttribute("aria-pressed", markSet()[ch.id] ? "true" : "false");
+    mb.addEventListener("click", function () {
+      var set = markSet(); set[ch.id] = !set[ch.id];
+      mb.setAttribute("aria-pressed", set[ch.id] ? "true" : "false");
+      renderMarks();
     });
-    return wrap;
+    return mb;
+  }
+
+  function summaryLine(label, text) {
+    var d = node("div", "sum");
+    d.appendChild(node("span", "sum-label", label));
+    d.appendChild(node("span", "", text));
+    return d;
+  }
+
+  function rowContent(ch, i) {
+    var box = node("div", "row-content");
+    if (i === 0) {
+      var dots = node("div", "bubble listening");
+      dots.setAttribute("role", "img");
+      dots.setAttribute("aria-label", "聞いています");
+      for (var k = 0; k < 3; k++) dots.appendChild(node("span", "dot"));
+      box.appendChild(dots);
+    } else if (i === 1) {
+      box.appendChild(node("div", "bubble", ch.interpretation));
+    } else if (i === 2) {
+      box.appendChild(node("div", "bubble", ch.action));
+      var row = node("div", "action-row");
+      row.appendChild(A.icon(ch.action_icon, 28));
+      row.appendChild(node("span", "", "行動: " + (A.ACTIONS[ch.action_icon] || A.ACTIONS.other)));
+      box.appendChild(row);
+    } else if (i === 3) {
+      box.appendChild(node("div", "bubble", ch.outcome));
+    } else {
+      box.appendChild(summaryLine("受け取り方", ch.interpretation));
+      box.appendChild(summaryLine("気持ち", ch.emotion_label));
+      box.appendChild(evidenceBlock(ch.evidence));
+      box.appendChild(summaryLine("行動", ch.action));
+      box.appendChild(node("div", "sub", "前提: " + ch.reason));
+      box.appendChild(summaryLine("結果", ch.outcome));
+      box.appendChild(markButton(ch));
+    }
+    return box;
   }
 
   function comparisonView() {
@@ -384,22 +406,27 @@
     return chars.slice(state.page * 4, state.page * 4 + 4);
   }
 
-  function actBlock(i) {
-    var box = node("section", "act-block");
-    if (i === 4) { box.appendChild(comparisonView()); return box; }
-    box.appendChild(cardsFor(i, chunk()));
-    return box;
-  }
+  function actName(i) { return (i < 4 ? "ACT" + (i + 1) + " " : "") + ACTS[i]; }
+  var LAST = ACTS.length - 1;
+  var REDUCE = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var STAGGER = 0.45;  // 行ごとの切り替えのずれ（秒）
+  var CAPTIONS = [null, "それぞれの受け取り方", "それぞれが次にとる行動", "AIが描いた仮想の結果", "受け取り方を比べる"];
+  var FIELDS = [null, "interpretation", "action", "outcome"];
+  var rowEls = [];
+  var play = { on: false, timer: null, start: 0, ms: 0, from: 0, left: 0, pct: 0 };
 
   function renderStage() {
     if (!state.result) return;
     renderQuote();
     var tabs = $("tabs"); tabs.textContent = "";
     ACTS.forEach(function (name, i) {
-      var b = node("button", "tab", (i < 4 ? "ACT" + (i + 1) + " " : "") + name);
+      var b = node("button", "tab");
       b.type = "button";
-      if (!state.all && i === state.act) b.setAttribute("aria-current", "step");
-      b.addEventListener("click", function () { state.all = false; state.act = i; renderStage(); $("act-title").focus(); });
+      b.appendChild(node("span", "tab-label", actName(i)));
+      var bar = node("span", "bar");
+      bar.appendChild(node("span", "fill"));
+      b.appendChild(bar);
+      b.addEventListener("click", function () { pause(); setPhase(i, false); });
       tabs.appendChild(b);
     });
     var total = state.result.characters.length, pages = Math.ceil(total / 4);
@@ -407,32 +434,135 @@
     $("page-label").textContent = (state.page + 1) + " / " + pages + " ページ（4人ずつ）";
     $("page-prev").disabled = state.page === 0;
     $("page-next").disabled = state.page >= pages - 1;
-    $("prev").disabled = !state.all && state.act === 0;
-    $("next").disabled = !state.all && state.act === ACTS.length - 1;
-    $("all").textContent = state.all ? "1幕ずつ見る" : "すべて表示";
 
-    var title = $("act-title"), act = $("act");
-    act.textContent = "";
-    if (state.all) {
-      title.textContent = "すべての幕";
-      ACTS.forEach(function (name, i) {
-        act.appendChild(node("h3", "act-h", (i < 4 ? "ACT" + (i + 1) + " " : "") + name));
-        act.appendChild(actBlock(i));
-      });
-    } else {
-      title.textContent = (state.act < 4 ? "ACT" + (state.act + 1) + " " : "") + ACTS[state.act];
-      act.appendChild(actBlock(state.act));
-    }
+    var act = $("act");
+    act.textContent = ""; rowEls = [];
+    chunk().forEach(function (ch) {
+      var p = BY_ID[ch.id];
+      var row = node("article", "card row");
+      row.setAttribute("aria-label", p.display_name);
+      var who = node("div", "who"), face = node("div", "face"), emo = node("span", "emo");
+      who.appendChild(face);
+      who.appendChild(node("strong", "name", p.display_name));
+      who.appendChild(emo);
+      var line = node("div", "line");
+      row.appendChild(who); row.appendChild(line);
+      act.appendChild(row);
+      rowEls.push({ ch: ch, p: p, row: row, face: face, emo: emo, line: line, emotion: null });
+    });
+    var at = Math.max(0, state.act);
+    state.act = -1;
+    setPhase(at, false);
   }
 
-  function go(d) { state.act = Math.max(0, Math.min(ACTS.length - 1, state.act + d)); renderStage(); $("act-title").focus(); }
-  $("prev").addEventListener("click", function () { go(-1); });
-  $("next").addEventListener("click", function () { go(1); });
-  $("all").addEventListener("click", function () { state.all = !state.all; renderStage(); });
+  function retrigger(el, cls, delay) {
+    el.classList.remove(cls);
+    void el.offsetWidth;  // アニメーションを最初から再生させる
+    el.style.animationDelay = delay + "s";
+    el.classList.add(cls);
+  }
+
+  function setPhase(i, auto) {
+    i = Math.max(0, Math.min(LAST, i));
+    clearTimeout(play.timer); play.left = 0;
+    var first = state.act < 0;
+    state.act = i;
+    $("act-title").textContent = actName(i);
+    var cap = $("act-caption");
+    cap.textContent = "";
+    if (i === 0) {
+      cap.appendChild(node("span", "", rowEls.length + "人が、同じ言葉を受け取りました。"));
+      var guess = guessEl.value.trim();
+      if (guess) cap.appendChild(node("span", "memo", "あなたのメモ（端末内のみ）: " + guess));
+    } else {
+      cap.textContent = CAPTIONS[i];
+    }
+    Array.prototype.forEach.call($("tabs").children, function (b, k) {
+      b.classList.toggle("done", k < i);
+      if (k === i) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+      fillTo(b.querySelector(".fill"), k < i ? 100 : 0, 0);
+    });
+    rowEls.forEach(function (r, idx) {
+      var delay = auto && !REDUCE ? idx * STAGGER : 0;
+      var emotion = i === 0 ? "neutral" : r.ch.emotion;
+      if (emotion !== r.emotion) {
+        r.face.textContent = "";
+        r.face.appendChild(A.avatar(r.p, emotion, 52));
+        r.emo.textContent = "表情: " + A.EMOTIONS[emotion];
+        r.emotion = emotion;
+        if (!first) retrigger(r.face, "pop", delay);
+      }
+      r.line.textContent = "";
+      r.line.appendChild(rowContent(r.ch, i));
+      r.row.classList.toggle("listening", i === 0);
+      r.row.classList.toggle("summary", i === LAST);
+      if (!first) retrigger(r.line, "swap", delay);
+    });
+    var cmp = $("compare");
+    cmp.textContent = "";
+    cmp.hidden = i !== LAST;
+    if (i === LAST) {
+      cmp.appendChild(node("h3", "", "比較"));
+      cmp.appendChild(comparisonView());
+      retrigger(cmp, "swap", auto && !REDUCE ? rowEls.length * STAGGER : 0);
+      play.on = false;
+    }
+    refreshPlay();
+    if (play.on) schedule(durFor(i), 0);
+  }
+
+  // 幕の長さ: 読む量に合わせる（いちばん長い台詞の文字数）
+  function durFor(i) {
+    if (i === 0) return 2600;
+    var max = 0;
+    rowEls.forEach(function (r) { max = Math.max(max, Array.from(r.ch[FIELDS[i]]).length); });
+    return Math.min(12000, Math.max(4500, 2000 + rowEls.length * STAGGER * 1000 + max * 80));
+  }
+
+  function curFill() { var b = $("tabs").children[state.act]; return b && b.querySelector(".fill"); }
+  function fillTo(el, pct, ms) {
+    if (!el) return;
+    el.style.transition = ms ? "width " + ms + "ms linear" : "none";
+    el.style.width = pct + "%";
+  }
+  function schedule(ms, from) {
+    clearTimeout(play.timer);
+    play.start = Date.now(); play.ms = ms; play.from = from;
+    var f = curFill();
+    fillTo(f, from, 0);
+    if (f) void f.offsetWidth;
+    fillTo(f, 100, ms);
+    play.timer = setTimeout(function () { setPhase(state.act + 1, true); }, ms);
+  }
+  function pause() {
+    if (!play.on) return;
+    play.on = false;
+    clearTimeout(play.timer);
+    var elapsed = Date.now() - play.start;
+    play.left = Math.max(0, play.ms - elapsed);
+    play.pct = play.from + (100 - play.from) * Math.min(1, elapsed / play.ms);
+    fillTo(curFill(), play.pct, 0);
+    refreshPlay();
+  }
+  function resume() {
+    play.on = true;
+    if (state.act === LAST) { setPhase(0, true); return; }
+    refreshPlay();
+    if (play.left > 0) schedule(play.left, play.pct); else schedule(durFor(state.act), 0);
+    play.left = 0;
+  }
+  function refreshPlay() {
+    $("play").textContent = play.on ? "⏸ 一時停止" : (state.act === LAST ? "↻ もう一度上演" : "▶ 再生");
+    $("skip").hidden = state.act === LAST;
+  }
+
+  $("play").addEventListener("click", function () { if (play.on) pause(); else resume(); });
+  $("skip").addEventListener("click", function () { pause(); setPhase(LAST, false); });
   $("page-prev").addEventListener("click", function () { state.page--; renderStage(); });
   $("page-next").addEventListener("click", function () { state.page++; renderStage(); });
   $("stage").addEventListener("keydown", function (e) {
-    if (e.target.tagName === "TEXTAREA" || state.all) return;
-    if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1);
+    if (e.target.tagName === "TEXTAREA" || e.target.tagName === "BUTTON") return;
+    if (e.key === "ArrowLeft") { e.preventDefault(); pause(); setPhase(state.act - 1, false); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); pause(); setPhase(state.act + 1, false); }
   });
 })();

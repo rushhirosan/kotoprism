@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from . import validation as v
 from .sakura import UpstreamError
 
-PROMPT_VERSION = "v0.2"
+PROMPT_VERSION = "v0.3"  # ADR-0007: 個別生成 v0.3 / 比較 v0.2
 ROOT = v.ROOT
 SYSTEM = (ROOT / "prompts" / "system.md").read_text(encoding="utf-8")
 COMPARISON_SYSTEM = (ROOT / "prompts" / "comparison.md").read_text(encoding="utf-8")

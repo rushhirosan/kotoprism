@@ -27,10 +27,39 @@ button.primary { width:100%; background:var(--accent); color:var(--accent-ink); 
 .cast-option input { width:20px; height:20px; flex:none; }
 .cast-option svg { flex:none; }
 .status { min-height:1.5em; margin:8px 0 0; } .status.error { color:var(--err); font-weight:600; }
-.quote { background:#fafafa; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:8px 0; position:sticky; top:0; z-index:1; }
+.quote { background:#fafafa; border:1px solid var(--line); border-radius:8px; padding:6px 12px; margin:4px 0; position:sticky; top:0; z-index:2; }
 .quote-text { font-weight:700; }
-.tabs, .nav, .pager { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; align-items:center; }
+.tabs, .pager, .controls { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; align-items:center; }
 .tab[aria-current="step"] { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:700; }
+.visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.link-btn { border:0; background:none; color:var(--accent); padding:6px 2px; font-weight:600; }
+/* 舞台: 人物ごとの行。吹き出しが幕ごとに切り替わる */
+.act-head { text-align:center; margin:10px 0 4px; }
+.act-title { margin:0; font-size:1.35rem; font-weight:800; letter-spacing:.04em; }
+.act-caption { margin:0; font-size:.92rem; }
+.act-caption .memo { display:block; margin-top:6px; text-align:left; }
+.progress { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; margin:8px 0 4px; }
+.progress .tab { border:0; background:none; border-radius:6px; padding:4px 0; min-height:44px; display:flex; flex-direction:column; align-items:stretch; font-size:.72rem; color:#4a4f60; }
+.progress .tab[aria-current="step"] { background:none; color:var(--accent); font-weight:800; }
+.progress .tab.done { color:var(--ink); }
+.tab-label { white-space:nowrap; text-align:center; }
+.bar { display:block; height:4px; margin-top:4px; background:var(--line); border-radius:2px; overflow:hidden; }
+.fill { display:block; height:100%; width:0; background:var(--accent); }
+.stage { padding-top:8px; }
+.stage-top { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.controls { margin:0; flex-wrap:nowrap; }
+.controls button { font-size:.82rem; padding:2px 12px; min-height:40px; }
+.act-head { margin:6px 0 2px; }
+.rows { display:grid; gap:8px; margin-top:6px; }
+.row { display:grid; grid-template-columns:64px minmax(0,1fr); gap:8px; align-items:start; padding:8px; }
+.who { display:flex; flex-direction:column; align-items:center; text-align:center; }
+.who .name { font-size:.85rem; line-height:1.3; margin-top:2px; } .who .emo { font-size:.72rem; }
+.line .bubble { margin:2px 0; padding:8px 12px; font-size:.95rem; line-height:1.55; }
+.line .bubble::before { content:""; position:absolute; left:-8px; top:16px; border:8px solid transparent; border-left:0; border-right-color:#f4f4fa; }
+.bubble.listening { display:inline-flex; gap:6px; padding:14px 16px; }
+.dot { width:8px; height:8px; border-radius:50%; background:#7a7f93; }
+.sum { margin:2px 0; } .sum-label { display:inline-block; min-width:5.5em; font-size:.75rem; font-weight:700; color:var(--accent); }
+#compare { margin-top:16px; }
 #act-title:focus { outline:none; }
 .cards { display:grid; grid-template-columns:1fr; gap:10px; }
 .card { border:1px solid var(--line); border-radius:12px; padding:10px; background:#fff; }
@@ -53,8 +82,17 @@ mark { background:var(--mark); color:var(--ink); padding:0 2px; border-radius:3p
 @media (min-width:640px) { .cards { grid-template-columns:repeat(2,1fr); } .cast-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 /* 追加演出は動きを許容する設定のときだけ */
 @media (prefers-reduced-motion:no-preference) {
-  .card { animation:enter .35s ease-out both; }
-  .card:nth-child(2) { animation-delay:.07s } .card:nth-child(3) { animation-delay:.14s } .card:nth-child(4) { animation-delay:.21s }
+  .row { animation:enter .5s ease-out both; }
+  .row:nth-child(2) { animation-delay:.15s } .row:nth-child(3) { animation-delay:.3s } .row:nth-child(4) { animation-delay:.45s }
+  .swap { animation:swap .5s ease-out both; }
+  .pop { animation:pop .5s ease-out both; }
+  .row.listening .face { animation:bob 1.8s ease-in-out infinite; }
+  .row.listening:nth-child(2) .face { animation-delay:.3s } .row.listening:nth-child(3) .face { animation-delay:.6s } .row.listening:nth-child(4) .face { animation-delay:.9s }
+  .dot { animation:blink 1.2s ease-in-out infinite; } .dot:nth-child(2) { animation-delay:.2s } .dot:nth-child(3) { animation-delay:.4s }
+  @keyframes swap { from { opacity:0; transform:translateX(14px) } to { opacity:1; transform:none } }
+  @keyframes pop { 0% { transform:scale(.85) } 60% { transform:scale(1.08) } 100% { transform:none } }
+  @keyframes bob { 0%,100% { transform:none } 50% { transform:translateY(-4px) } }
+  @keyframes blink { 0%,100% { opacity:.25 } 50% { opacity:1 } }
   @keyframes enter { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
 }
 @media (prefers-contrast:more) { .panel, .card, .axis { border-color:#000; } }

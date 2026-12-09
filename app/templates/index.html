@@ -17,7 +17,7 @@
   </header>
 
   <main>
-    <section class="panel" aria-labelledby="input-h">
+    <section class="panel" id="input" aria-labelledby="input-h">
       <h2 id="input-h">お題を入れてみよう</h2>
       <p class="notice" id="privacy-notice">
         入力した文は、AI（さくらのAI Engine）へ送信されます。個人情報・機密情報は入力しないでください。
@@ -59,27 +59,33 @@
 
         <button type="submit" id="submit" class="primary" disabled>上演する</button>
         <p id="status" class="status" role="status" aria-live="polite"></p>
+        <button type="button" id="to-stage" class="link-btn" hidden>前の舞台を見る →</button>
       </form>
     </section>
 
-    <section id="stage" class="panel" aria-labelledby="stage-h" hidden>
-      <h2 id="stage-h">舞台</h2>
-      <div class="quote" id="quote"></div>
-      <p class="notice small">AIが描いた架空の人物の反応です。実在の人物や人間の反応を予測・証明するものではありません。</p>
-
-      <div class="tabs" role="group" aria-label="幕の切り替え" id="tabs"></div>
-      <div class="nav">
-        <button type="button" id="prev">前へ</button>
-        <button type="button" id="next">次へ</button>
-        <button type="button" id="all">すべて表示</button>
+    <section id="stage" class="panel stage" aria-labelledby="stage-h" hidden>
+      <div class="stage-top">
+        <button type="button" id="back" class="link-btn">← お題を変える</button>
+        <div class="controls">
+          <button type="button" id="play">⏸ 一時停止</button>
+          <button type="button" id="skip">結果まで</button>
+        </div>
       </div>
+      <h2 id="stage-h" tabindex="-1" class="visually-hidden">舞台</h2>
+      <div class="quote" id="quote"></div>
+      <div class="act-head">
+        <p id="act-title" class="act-title" aria-live="polite"></p>
+        <p id="act-caption" class="act-caption"></p>
+      </div>
+      <nav class="progress" aria-label="幕へ移動" id="tabs"></nav>
       <div class="pager" id="pager" hidden>
         <button type="button" id="page-prev">前の4人</button>
         <span id="page-label" aria-live="polite"></span>
         <button type="button" id="page-next">次の4人</button>
       </div>
-      <h3 id="act-title" tabindex="-1" aria-live="polite"></h3>
-      <div id="act"></div>
+      <div id="act" class="rows"></div>
+      <div id="compare" hidden></div>
+      <p class="notice small">AIが描いた架空の人物の反応です。実在の人物や人間の反応を予測・証明するものではありません。</p>
     </section>
 
     <section id="extras" class="panel" aria-labelledby="extras-h" hidden>
