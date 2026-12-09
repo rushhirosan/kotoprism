@@ -22,7 +22,10 @@ RSYNC=(rsync -az --delete
   -e "ssh -i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
 )
 
+SSH_SUDO=("${SSH[@]}")
+[[ -t 0 ]] && SSH_SUDO+=(-t)  # sudo のパスワード入力に端末が必要
+
 echo "sync -> ${USER}@${HOST}:${REMOTE_TMP}"
 "${RSYNC[@]}" "$ROOT/" "${USER}@${HOST}:${REMOTE_TMP}/"
-"${SSH[@]}" "${USER}@${HOST}" "sudo mkdir -p /opt/kotoprism && sudo rsync -a --delete ${REMOTE_TMP}/ /opt/kotoprism/ && if id kotoprism >/dev/null 2>&1; then sudo chown -R kotoprism:kotoprism /opt/kotoprism; else sudo chown -R root:root /opt/kotoprism; fi"
+"${SSH_SUDO[@]}" "${USER}@${HOST}" "sudo mkdir -p /opt/kotoprism && sudo rsync -a --delete ${REMOTE_TMP}/ /opt/kotoprism/ && if id kotoprism >/dev/null 2>&1; then sudo chown -R kotoprism:kotoprism /opt/kotoprism; else sudo chown -R root:root /opt/kotoprism; fi"
 echo "同期完了。初回は: sudo bash /opt/kotoprism/deploy/bootstrap.sh"
