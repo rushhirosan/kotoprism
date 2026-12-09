@@ -27,5 +27,5 @@ SSH_SUDO=("${SSH[@]}")
 
 echo "sync -> ${USER}@${HOST}:${REMOTE_TMP}"
 "${RSYNC[@]}" "$ROOT/" "${USER}@${HOST}:${REMOTE_TMP}/"
-"${SSH_SUDO[@]}" "${USER}@${HOST}" "sudo mkdir -p /opt/kotoprism && sudo rsync -a --delete ${REMOTE_TMP}/ /opt/kotoprism/ && if id kotoprism >/dev/null 2>&1; then sudo chown -R kotoprism:kotoprism /opt/kotoprism; else sudo chown -R root:root /opt/kotoprism; fi"
+"${SSH_SUDO[@]}" "${USER}@${HOST}" "sudo mkdir -p /opt/kotoprism && sudo rsync -a --delete --exclude .venv/ --exclude '*.sqlite*' ${REMOTE_TMP}/ /opt/kotoprism/ && if id kotoprism >/dev/null 2>&1; then sudo chown -R kotoprism:kotoprism /opt/kotoprism; else sudo chown -R root:root /opt/kotoprism; fi"
 echo "同期完了。初回は: sudo bash /opt/kotoprism/deploy/bootstrap.sh"

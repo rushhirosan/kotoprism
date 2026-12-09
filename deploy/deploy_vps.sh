@@ -26,11 +26,12 @@ echo "==> pip + restart + healthz"
 "${SSH[@]}" -t "${USER}@${HOST}" \
   "sudo bash -lc 'set -euo pipefail
     cd /opt/kotoprism
-    if [[ -x .venv/bin/pip ]]; then
-      sudo -u kotoprism .venv/bin/pip install -q -r requirements.txt
-    else
-      echo \"WARN: .venv なし。初回は ./deploy/ship_trial.sh\" >&2
+    if [[ ! -x .venv/bin/pip ]]; then
+      echo \"==> .venv を作成\"
+      sudo -u kotoprism python3 -m venv .venv
+      sudo -u kotoprism .venv/bin/pip install -q -U pip
     fi
+    sudo -u kotoprism .venv/bin/pip install -q -r requirements.txt
     systemctl restart kotoprism
     sleep 1
     systemctl is-active kotoprism

@@ -5,6 +5,12 @@
 
 名称: コトプリズム / KotoPrism、プロジェクト名 kotoprism。v0.2の実装要件と契約は維持。プロンプト版はv0.2のまま。公開前に商標・利用条件・ドメインを確認する。
 
+## 2026-12-09 作業記録（VPS 502: .venv 消失）
+- 19:36 手元 deploy で新コード反映後、`kotoprism.service` が 203/EXEC（`.venv/bin/gunicorn` なし）で停止 → nginx 502。
+- 原因: `sync_to_vps.sh` の remote `rsync --delete` が `.venv` を消していた。
+- 修正: remote rsync に `--exclude .venv/ --exclude '*.sqlite*'`、`deploy_vps.sh` は `.venv` がなければ再作成。
+- 次: 手元で `./deploy/deploy_vps.sh` → healthz 200 を確認。
+
 ## 2026-12-09 作業記録（VPS で INVALID_AI_OUTPUT 継続）
 - 原因: VPS `/opt/kotoprism` が旧コード（max_tokens=1500、json_object/正規化なし）。新コードは `/tmp/kotoprism-src` 止まり。
 - 修正: `sync_to_vps.sh` が対話端末で `ssh -t` を使うようにした（sudo パスワード入力のため）。
