@@ -28,7 +28,12 @@
       <form id="form" novalidate>
         <div class="field">
           <span class="label" id="topics-l">お題の例（選ぶと入力欄に入ります。自由に編集できます）</span>
-          <div class="chips" id="topics" role="group" aria-labelledby="topics-l"></div>
+          <p class="chips-hint" id="topics-hint">横にスクロールすると、ほかの例も見られます</p>
+          <div class="chips-wrap" id="topics-wrap">
+            <button type="button" class="chips-nav prev" id="topics-prev" aria-controls="topics" aria-label="前のお題の例へ" hidden>‹</button>
+            <div class="chips" id="topics" role="group" aria-labelledby="topics-l" aria-describedby="topics-hint"></div>
+            <button type="button" class="chips-nav next" id="topics-next" aria-controls="topics" aria-label="次のお題の例へ" hidden>›</button>
+          </div>
         </div>
 
         <div class="field">

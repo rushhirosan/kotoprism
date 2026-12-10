@@ -8,8 +8,9 @@
   var TOPICS = [
     "なるべく早く対応して", "明日までに確認して", "自由に仕事をして", "適当に夕飯を作って",
     "大丈夫だよ", "普通にして", "もっと主体的に", "いい感じに作って", "好きに使っていいよ",
-    "無理しないで", "金曜日15時までに3枚の資料をチーム全員にメールで送って", "幸せに暮らしたい"
+    "無理しないで", "幸せに暮らしたい"
   ];
+  var EXPLICIT_TOPIC = "金曜日15時までに3枚の資料をチーム全員にメールで送って";
   var CONTEXT_LABEL = { none: "指定なし", work: "仕事", daily: "日常", family: "家庭" };
   var ACTS = ["聞く", "解釈", "行動", "結果", "比較"];
   var ERRORS = {
@@ -37,12 +38,40 @@
   }
 
   // ---- 入力フォーム ----
-  TOPICS.forEach(function (t) {
-    var b = node("button", "chip", t);
+  function topicChip(t, tag) {
+    var b = node("button", "chip");
     b.type = "button";
+    if (tag) {
+      b.appendChild(node("span", "chip-tag", tag));
+      b.setAttribute("aria-label", tag + "の例: " + t);
+    }
+    b.appendChild(document.createTextNode(t));
     b.addEventListener("click", function () { textEl.value = t; refresh(); textEl.focus(); });
     $("topics").appendChild(b);
-  });
+  }
+  TOPICS.forEach(function (t) { topicChip(t); });
+  topicChip(EXPLICIT_TOPIC, "明確な指示");
+
+  (function () {
+    var strip = $("topics"), wrap = $("topics-wrap"), prev = $("topics-prev"), next = $("topics-next");
+    function update() {
+      var max = strip.scrollWidth - strip.clientWidth;
+      var left = strip.scrollLeft > 2, right = strip.scrollLeft < max - 2;
+      prev.hidden = !left; next.hidden = !right;
+      wrap.classList.toggle("can-left", left);
+      wrap.classList.toggle("can-right", right);
+      $("topics-hint").hidden = max <= 2;
+    }
+    function page(dir) {
+      var smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      strip.scrollBy({ left: dir * strip.clientWidth * 0.8, behavior: smooth ? "smooth" : "auto" });
+    }
+    prev.addEventListener("click", function () { page(-1); });
+    next.addEventListener("click", function () { page(1); });
+    strip.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+  })();
 
   CAST.forEach(function (c) {
     var label = node("label", "cast-option");
