@@ -160,7 +160,7 @@ def test_upstream_errors_mapped_without_retry(make_app, code, status):
     assert len(client.calls) == 4  # 個別4のみ。比較・再送なし
 
 
-# --- 再演 fingerprint ---
+# --- 聞き直し fingerprint ---
 def test_replay_fingerprint(make_app):
     app, _ = make_app()
     fp = post(app, body()).json["conditions_fingerprint"]

@@ -279,7 +279,7 @@ def test_pager_hidden_for_four_cast(browser, site):
     assert not page.is_visible("#pager") and not page.is_visible("#page-label")
 
 
-# ---- T05: 発見・再演 (AC-013〜015, AC-028) ----
+# ---- T05: 発見・聞き直し (AC-013〜015, AC-028) ----
 def test_discovery_mark_no_extra_api_and_shows_reason(browser, site):
     page = open_page(browser, site)
     reqs = []
@@ -331,7 +331,7 @@ def test_replay_conditions_changed_is_not_called_replay_and_keeps_result(browser
         assert page.is_visible("#stage") and "大丈夫だよ" in page.inner_text("#quote")
         assert not page.is_visible("#runs-wrap")  # 履歴（2回目）に混ぜない
         assert page.is_disabled("#replay-btn")
-        # 新規実験として実行すると新しい条件で成功し、再演可能に戻る
+        # 新規実験として実行すると新しい条件で成功し、聞き直し可能に戻る
         page.click("#back")
         page.fill("#text", "大丈夫ですよ")
         page.click("#submit")

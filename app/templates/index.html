@@ -30,9 +30,9 @@
           <span class="label" id="topics-l">お題の例（選ぶと入力欄に入ります。自由に編集できます）</span>
           <p class="chips-hint" id="topics-hint">横にスクロールすると、ほかの例も見られます</p>
           <div class="chips-wrap" id="topics-wrap">
-            <button type="button" class="chips-nav prev" id="topics-prev" aria-controls="topics" aria-label="前のお題の例へ" hidden>‹</button>
+            <button type="button" class="chips-nav prev" id="topics-prev" aria-controls="topics" aria-label="前のお題の例へ">‹</button>
             <div class="chips" id="topics" role="group" aria-labelledby="topics-l" aria-describedby="topics-hint"></div>
-            <button type="button" class="chips-nav next" id="topics-next" aria-controls="topics" aria-label="次のお題の例へ" hidden>›</button>
+            <button type="button" class="chips-nav next" id="topics-next" aria-controls="topics" aria-label="次のお題の例へ">›</button>
           </div>
         </div>
 
@@ -58,11 +58,11 @@
         </div>
 
         <fieldset class="field">
-          <legend class="label">登場する4人を選ぶ <span id="cast-count" aria-live="polite">0 / 4</span></legend>
+          <legend class="label">聞く相手を選ぶ <span id="cast-count" aria-live="polite">0 / 4</span></legend>
           <div class="cast-grid" id="cast"></div>
         </fieldset>
 
-        <button type="submit" id="submit" class="primary" disabled>上演する</button>
+        <button type="submit" id="submit" class="primary" disabled>みんなに聞いてみる</button>
         <p id="status" class="status" role="status" aria-live="polite"></p>
         <button type="button" id="to-stage" class="link-btn" hidden>前の舞台を見る →</button>
       </form>
@@ -94,23 +94,23 @@
     </section>
 
     <section id="extras" class="panel" aria-labelledby="extras-h" hidden>
-      <h2 id="extras-h">発見と再演</h2>
+      <h2 id="extras-h">発見と聞き直し</h2>
       <h3>しるしをつけた視点</h3>
       <p class="small">「解釈」の幕で、意外だと思った視点にしるしをつけられます（この端末内だけ・追加の通信なし）。</p>
       <ul id="marks" class="marks"></ul>
       <p id="memo" class="memo" hidden></p>
 
-      <h3>言い換えて再演</h3>
+      <h3>言い換えて聞き直す</h3>
       <p class="small">文だけを変えて、場面・登場人物・モデル・生成方式・プロンプト版は同じ条件で、あらためて独立に生成します（AIには前回の結果を渡しません）。</p>
       <label for="replay-text" class="label">言い換えた文（1〜200文字）</label>
       <textarea id="replay-text" rows="2" maxlength="400"></textarea>
       <div class="count" id="replay-count">0 / 200</div>
-      <button type="button" id="replay-btn" class="primary" disabled>同じ条件で再演する</button>
+      <button type="button" id="replay-btn" class="primary" disabled>同じ条件で聞き直す</button>
       <p id="replay-status" class="status" role="status" aria-live="polite"></p>
 
       <div id="runs-wrap" hidden>
-        <h3>これまでの上演</h3>
-        <div class="tabs" id="runs" role="group" aria-label="上演の切り替え"></div>
+        <h3>これまでの結果</h3>
+        <div class="tabs" id="runs" role="group" aria-label="結果の切り替え"></div>
         <div id="diff"></div>
       </div>
     </section>

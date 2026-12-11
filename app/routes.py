@@ -43,7 +43,7 @@ def perform():
 
     fp = fingerprint(cfg, context, cast_ids)
     if replay_fp is not None and replay_fp != fp:
-        return _error("CONDITIONS_CHANGED", "再演の条件が変わりました。新しい実験として実行してください", 409, rid)
+        return _error("CONDITIONS_CHANGED", "聞き直しの条件が変わりました。新しい実験として実行してください", 409, rid)
 
     # 上流通信の前に全呼出枠を原子的に予約
     n = CALLS_PER_PERFORM if len(cast_ids) == 4 else len(cast_ids) + 1

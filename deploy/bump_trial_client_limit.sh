@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # お試し VPS の CLIENT_DAILY_LIMIT を上げて再起動（手元ターミナルで実行）。
 # 使い方: ./deploy/bump_trial_client_limit.sh [新上限]
-# 既定 40（上演1回=5呼出 → 約8回/日）。日次全体上限(90)より小さく保つ。
+# 既定 40（生成1回=5呼出 → 約8回/日）。日次全体上限(90)より小さく保つ。
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"

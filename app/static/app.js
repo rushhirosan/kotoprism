@@ -57,9 +57,9 @@
     function update() {
       var max = strip.scrollWidth - strip.clientWidth;
       var left = strip.scrollLeft > 2, right = strip.scrollLeft < max - 2;
-      prev.hidden = !left; next.hidden = !right;
       wrap.classList.toggle("can-left", left);
       wrap.classList.toggle("can-right", right);
+      wrap.classList.toggle("scrollable", max > 2);
       $("topics-hint").hidden = max <= 2;
     }
     function page(dir) {
@@ -115,7 +115,7 @@
     perform();
   });
 
-  // 上演の要求。送信するのは text/context/cast_ids と（再演時のみ）条件の指紋。予想メモは送らない。
+  // 生成の要求。送信するのは text/context/cast_ids と（聞き直し時のみ）条件の指紋。予想メモは送らない。
   function request(payload, setMsg) {
     state.busy = true; submit.setAttribute("aria-busy", "true"); $("replay-btn").disabled = true; refresh();
     var ctl = new AbortController();
@@ -146,12 +146,12 @@
 
   function perform() {
     var text = textEl.value.trim(), context = ctxEl.value, ids = selected();
-    setStatus("上演を準備しています…（AIが4人分を描くため、最大90秒ほどかかります）");
+    setStatus("みんなに聞いています…（選んだ人数分をAIが描くため、最大90秒ほどかかります）");
     request({ text: text, context: context, cast_ids: ids }, setStatus).then(function (b) {
-      // 新しい実験: これまでの上演の履歴を入れ替える
+      // 新しい実験: これまでの結果の履歴を入れ替える
       state.runs = [{ text: text, result: b.result }];
       state.ids = ids; state.context = context; state.fingerprint = b.conditions_fingerprint; state.marks = {};
-      setStatus("上演の準備ができました。");
+      setStatus("みんなの受け取り方がそろいました。");
       try { showRun(0); } catch (e) {
         setStatus("舞台を表示できませんでした。ページを再読み込みしてください。（入力はそのまま残っています）", true);
         throw e;
@@ -190,7 +190,7 @@
     showStage(true);
   }
 
-  // ---- 再演 ----
+  // ---- 聞き直し ----
   function setReplayStatus(msg, isError) {
     $("replay-status").textContent = msg;
     $("replay-status").classList.toggle("error", !!isError);
@@ -205,17 +205,17 @@
   $("replay-btn").addEventListener("click", function () {
     if (state.busy || $("replay-btn").disabled) return;
     var text = $("replay-text").value.trim();
-    setReplayStatus("再演を準備しています…（最大90秒ほどかかります）");
+    setReplayStatus("聞き直しています…（最大90秒ほどかかります）");
     request({ text: text, context: state.context, cast_ids: state.ids, replay_fingerprint: state.fingerprint }, setReplayStatus)
       .then(function (b) {
         state.runs.push({ text: text, result: b.result });
         showRun(state.runs.length - 1);
-        setReplayStatus("再演の結果を追加しました。");
+        setReplayStatus("聞き直した結果を追加しました。");
       }, function (e) {
         if (e.code === "CONDITIONS_CHANGED") {
-          // 条件が変わったので「同条件の再演」とは呼ばない。新規実験は上のフォームから。
+          // 条件が変わったので「同条件の聞き直し」とは呼ばない。新規実験は上のフォームから。
           state.fingerprint = null; refreshReplay();
-          setReplayStatus("条件が変わったため、同条件の再演はできません。上のフォームから新しい実験として実行してください。（これまでの結果はそのまま残っています）", true);
+          setReplayStatus("条件が変わったため、同じ条件では聞き直せません。上のフォームから新しい実験として実行してください。（これまでの結果はそのまま残っています）", true);
         }
       });
   });
@@ -581,7 +581,7 @@
     play.left = 0;
   }
   function refreshPlay() {
-    $("play").textContent = play.on ? "⏸ 一時停止" : (state.act === LAST ? "↻ もう一度上演" : "▶ 再生");
+    $("play").textContent = play.on ? "⏸ 一時停止" : (state.act === LAST ? "↻ もう一度見る" : "▶ 再生");
     $("skip").hidden = state.act === LAST;
   }
 

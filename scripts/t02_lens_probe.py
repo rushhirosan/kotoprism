@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""T02（lens / プロンプト比較）: 旧版(v1)と現行(v2)で同じ上演を行い、受け取り方の広がりを比べる。
+"""T02（lens / プロンプト比較）: 旧版(v1)と現行(v2)で同じお題を生成し、受け取り方の広がりを比べる。
 v1 は --baseline（personas.json）と --baseline-system（個別生成 system.md）で差し替えた条件。
 一要因だけ変えたいときは片方だけ指定する。
 
 既定はドライラン（通信しない）。実API呼出は --execute と --max-calls 指定時のみ。
 自動リトライなし。429 を受けたら以降を中止。キーは出力しない。
-上演は本番と同じ Generator（個別4 + 比較1 = 5呼出）を使い、lens だけを差し替える。
+生成は本番と同じ Generator（個別4 + 比較1 = 5呼出）を使い、lens だけを差し替える。
 結果の全文は --out（既定 /tmp）に書き、リポジトリには書かない。
 """
 import argparse
@@ -108,7 +108,7 @@ def main():
         print(json.dumps({k: rec[k] for k in rec if k != "interpretations"}, ensure_ascii=False))
         sys.stdout.flush()
         if rec.get("error") == "UPSTREAM_LIMIT":
-            print("429受信: 以降の上演を中止", file=sys.stderr)
+            print("429受信: 以降の生成を中止", file=sys.stderr)
             break
 
     meta = {"model": cfg.model, "temperature": cfg.temperature, "max_tokens": cfg.max_tokens,
