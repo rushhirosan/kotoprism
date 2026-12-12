@@ -5,6 +5,12 @@
 
 名称: コトプリズム / KotoPrism、プロジェクト名 kotoprism。v0.2の実装要件と契約は維持。プロンプト版は個別生成 v0.3（ADR-0007）。比較分析は廃止（ADR-0010）。公開前に商標・利用条件・ドメインを確認する。
 
+## 2026-12-13 作業記録（標準4人の初期値: グリッド先頭行）
+- 実施: 所有者承認（ADR-0011）。初期選択を INTJ/INFP/ISTJ/ESTP → ISTJ/ISTP/ISFJ/ISFP（計画家・職人・守護者・表現者＝表示順先頭行）に変更。変更: `app/static/app.js`, `docs/specs/01-input.md`, `docs/adr/0011-default-cast-first-row.md`, `tests/conftest.py`, `scripts/t02_*.py`。
+- テスト: 非 browser 45 passed。browser 未実行。
+- 未実施: VPS 反映、commit。
+- 次: 手元で表示確認 → commit / ship。
+
 ## 2026-12-13 作業記録（メッセージ例: ‹ › とチップの縦位置）
 - 実施: ‹ › がスクロールバー込みの列全体に中央寄せされチップよりずれて見えていたのを修正。`align-items:flex-start` ＋ `margin-top:6px`（チップの padding-top と同値）でチップ本体（44px）に揃えた。変更: `app/static/style.css`。
 - テスト: モック http://127.0.0.1:5077 で getBoundingClientRect 比較（prev/chip の top・中心差 0）。pytest 未実行（CSSのみ）。

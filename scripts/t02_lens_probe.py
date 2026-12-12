@@ -25,7 +25,7 @@ from app.services.experiment import GenerationError, Generator, SentCounter  # n
 from app.services.sakura import SakuraClient  # noqa: E402
 
 CALLS_PER_RUN = 5
-CAST = ["INTJ", "INFP", "ISTJ", "ESTP"]  # 標準4人（01-input の初期値）
+CAST = ["ISTJ", "ISTP", "ISFJ", "ISFP"]  # 標準4人（01-input の初期値 / ADR-0011）
 TOPICS = [  # 固定12題から 曖昧 / 明確 / 自由
     ("ambiguous", "普通にして"),
     ("explicit", "金曜日15時までに3枚の資料をチーム全員にメールで送って"),

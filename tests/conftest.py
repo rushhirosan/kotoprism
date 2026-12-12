@@ -12,7 +12,7 @@ from app.config import Config  # noqa: E402
 from app.services.sakura import UpstreamError  # noqa: E402
 
 TEXT = "金曜日15時までに3枚の資料をチーム全員にメールで送って"
-CAST = ["INTJ", "INFP", "ISTJ", "ESTP"]
+CAST = ["ISTJ", "ISTP", "ISFJ", "ISFP"]
 
 
 def character(cid, **over):

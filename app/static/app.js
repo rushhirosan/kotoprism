@@ -4,7 +4,7 @@
   var CAST = JSON.parse(document.getElementById("cast-data").textContent);
   var BY_ID = {};
   CAST.forEach(function (c) { BY_ID[c.id] = c; });
-  var DEFAULT_CAST = ["INTJ", "INFP", "ISTJ", "ESTP"];
+  var DEFAULT_CAST = ["ISTJ", "ISTP", "ISFJ", "ISFP"];
   var TOPICS = [
     // 曖昧・自由な言い方
     "なるべく早く対応して", "明日までに確認して", "自由に仕事をして", "適当に夕飯を作って",

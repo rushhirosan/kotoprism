@@ -22,7 +22,7 @@ from app.services import experiment as exp  # noqa: E402
 from app.services import validation as v  # noqa: E402
 from app.services.sakura import SakuraClient, UpstreamError  # noqa: E402
 
-CAST = ["INTJ", "INFP", "ISTJ", "ESTP"]
+CAST = ["ISTJ", "ISTP", "ISFJ", "ISFP"]
 TOPICS = ["普通にして", "明日までに確認して", "金曜日15時までに3枚の資料をチーム全員にメールで送って", "幸せに暮らしたい"]
 CONTEXT = "none"
 
