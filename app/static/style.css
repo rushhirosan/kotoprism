@@ -18,13 +18,14 @@ textarea, select { width:100%; font:inherit; color:inherit; padding:10px; border
 .count { text-align:right; font-size:.85rem; } .count.over { color:var(--err); font-weight:700; }
 .chips-hint { margin:0 0 2px; font-size:.8rem; color:#4a4f60; }
 .chips-hint::before { content:"⇆ "; }
-.chips-wrap { display:flex; align-items:center; gap:4px; margin:0 -6px; --fade-l:0px; --fade-r:0px; }
+.chips-wrap { display:flex; align-items:flex-start; gap:4px; margin:0 -6px; --fade-l:0px; --fade-r:0px; }
 .chips-wrap.can-left { --fade-l:24px; } .chips-wrap.can-right { --fade-r:24px; }
 .chips { flex:1 1 auto; min-width:0; display:flex; flex-wrap:nowrap; gap:6px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; scroll-padding-inline:6px; padding:6px 6px 8px; scrollbar-width:thin;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fade-l),#000 calc(100% - var(--fade-r)),transparent);
   mask-image:linear-gradient(90deg,transparent,#000 var(--fade-l),#000 calc(100% - var(--fade-r)),transparent); }
 .chips .chip { flex:none; white-space:nowrap; scroll-snap-align:start; font-size:.92rem; display:inline-flex; align-items:center; gap:6px; }
-.chips-nav { flex:none; width:44px; height:44px; margin-bottom:2px; padding:0; border-radius:50%; font-size:1.4rem; line-height:1; font-weight:700; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.25); }
+/* チップ行（padding-top 6px + min-height 44px）に縦位置を合わせる。全体中央寄せだとスクロールバー分ずれる */
+.chips-nav { flex:none; width:44px; height:44px; margin-top:6px; padding:0; border-radius:50%; font-size:1.4rem; line-height:1; font-weight:700; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.25); }
 .chips-nav:disabled { opacity:.35; box-shadow:none; }
 .chips-wrap:not(.scrollable) .chips-nav { display:none; }
 .chip, button { font:inherit; color:var(--ink); background:#fff; border:1px solid #6b7185; border-radius:999px; padding:6px 12px; min-height:44px; cursor:pointer; }

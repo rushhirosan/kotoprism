@@ -5,6 +5,12 @@
 
 名称: コトプリズム / KotoPrism、プロジェクト名 kotoprism。v0.2の実装要件と契約は維持。プロンプト版は個別生成 v0.3（ADR-0007）。比較分析は廃止（ADR-0010）。公開前に商標・利用条件・ドメインを確認する。
 
+## 2026-12-13 作業記録（メッセージ例: ‹ › とチップの縦位置）
+- 実施: ‹ › がスクロールバー込みの列全体に中央寄せされチップよりずれて見えていたのを修正。`align-items:flex-start` ＋ `margin-top:6px`（チップの padding-top と同値）でチップ本体（44px）に揃えた。変更: `app/static/style.css`。
+- テスト: モック http://127.0.0.1:5077 で getBoundingClientRect 比較（prev/chip の top・中心差 0）。pytest 未実行（CSSのみ）。
+- 未実施: VPS 反映、commit。
+- 次: 必要なら手元で表示確認 → commit。
+
 ## 2026-12-12 作業記録（T09: Zenn記事草稿）
 - 実施: `docs/article-draft.md` を追加。構成は blind-canvas 入賞記事型（要点→デモ→動機→選択の理由→構成図→失敗と実測→安全→振り返り→再現）。フックは「違いを強制しない／比較分析をやめた」。事実は EVIDENCE / ADR にロック。未達（HTTPS・BR-002・デモ画像・比較廃止後のVPS再測）は未達のまま。
 - 未実施: 画像、Zenn公開、応募。

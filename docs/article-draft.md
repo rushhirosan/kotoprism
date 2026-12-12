@@ -106,6 +106,16 @@ AIに「正解の解釈」を聞きたいわけではありませんでした。
 - 公開APIの `result` は `characters` のみ
 - 最後の幕は「まとめ」＋予想メモとの答え合わせ
 
+```python
+# app/services/experiment.py（Generator.run の本体）
+with ThreadPoolExecutor(max_workers=self.cfg.max_parallel) as ex:
+    futures = [ex.submit(one, cid) for cid in cast_ids]
+    characters = [f.result() for f in futures]
+return v.validate_result({"characters": characters})  # 比較呼出なし（ADR-0010）
+```
+
+`PROMPT_VERSION` も `char-v0.3` だけに戻しています。指紋に入るので、比較ありの旧結果からは「同じ条件の聞き直し」になりません。
+
 `evidence`（入力のどの部分に引っかけたか）は、今も生成・検証していますが、画面には出しません。AIが文全体を選びやすく、入力のくり返しに見えたためです。
 
 ## 構成
@@ -140,6 +150,18 @@ flowchart TB
 各リクエストに渡すのは、その人の視点（lens）と、場面と、入力文だけです。  
 他の人の設定も、他の人の回答も渡しません。
 
+```python
+# app/services/experiment.py
+def character_user_prompt(cast_id, context, text):
+    """個別生成: 当人の設定と入力のみ。他キャストの設定・出力は含めない（AC-025）。"""
+    data = {"id": cast_id, "lens": v.PERSONAS[cast_id]["lens"], "context": context, "text": text}
+    return (
+        "data の人物視点で、schema のキーをすべて持つ JSON オブジェクトを1つだけ返してください。"
+        "配列や result/data での包みは禁止。evidence は text の完全一致部分文字列のみ（なければ []）。\n"
+        f"schema: {CHARACTER_SCHEMA}\ndata: {json.dumps(data, ensure_ascii=False)}"
+    )
+```
+
 こうすると「揃えて書いて」という圧力がプロンプト側に出にくいです。  
 その代わり呼出は4回になり、レイテンシと予算を食いやすい。そこは次の予算設計で受けています。
 
@@ -159,8 +181,43 @@ lens を具体化した実験（ADR-0006）では、人物らしい言い回し�
 公式の `json_schema` は、試した範囲では `uniqueItems` などで 400 になりました（T01-C）。  
 いまはプロンプトで形を示し、サーバー側の JSON Schema と追加ルール（ID集合・evidence）で検証しています。
 
+```python
+# app/services/sakura.py（Chat Completions の body）
+body = {
+    "model": self.model,
+    "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+    "temperature": self.temperature,
+    "max_tokens": self.max_tokens,
+    # ADR-0004 / T01-C: オブジェクトJSONを強制（配列・空応答のばらつきを抑える）
+    "response_format": {"type": "json_object"},
+}
+```
+
+```python
+# app/services/validation.py（検証前の正規化）
+def _unique_evidence(items, text):
+    """入力の完全一致部分文字列だけを順序維持で残す（ADR-0005）。"""
+    out, seen = [], set()
+    if not isinstance(items, list):
+        return out
+    for e in items:
+        if isinstance(e, str) and e and e in text and e not in seen:
+            out.append(e)
+            seen.add(e)
+            if len(out) >= 4:
+                break
+    return out
+```
+
 自動リトライはしません。失敗したら手で再試行、という方針です。  
 壊れた出力を黙って直して通すと、どこまでがモデルでどこまでがアプリか分からなくなるためです。直せるゆらぎ（未知の emotion コードなど）だけ正規化します。
+
+```python
+# app/services/experiment.py
+counter.add()  # 送信した呼出は失敗も消費扱い
+return self.client.chat(system, user, min(self.cfg.upstream_timeout, remaining))
+# …失敗時は GenerationError。SDKの自動再送は使わない
+```
 
 ## 予算は「送る前に」抑える
 
@@ -170,8 +227,61 @@ lens を具体化した実験（ADR-0006）では、人物らしい言い回し�
 2. 実際に送った呼出は、失敗しても消費扱い
 3. 送れなかった枠だけ返す
 
+```python
+# app/routes.py
+n = CALLS_PER_PERFORM if len(cast_ids) == 4 else len(cast_ids)  # 標準4
+token = budget.reserve(request.remote_addr or "unknown", n)
+counter = SentCounter()
+try:
+    result = Generator(...).run(text, context, cast_ids, counter)
+except GenerationError as e:
+    budget.release(token, n - counter.n)  # 未送信分だけ返す
+    ...
+budget.release(token, n - counter.n)
+```
+
+```python
+# app/services/budget.py（要点）
+def reserve(self, ip, n):
+    """n呼出分を送信前に予約。上限超過なら何も予約せず BudgetDenied。"""
+    c.execute("BEGIN IMMEDIATE")
+    # 月・日・クライアントの合計を見て、足りなければ ROLLBACK
+    ...
+def release(self, token, n):
+    """未送信の枠だけ解放。送信済みは失敗でも消費扱い。"""
+```
+
 並行リクエストでも合計が上限を超えないことを、テストで確認しています。  
 クライアント単位の日次上限も別にあり、お試しでは運用で一時的に上げたことがあります（仕様の暫定値そのものは別問題として残しています）。
+
+## 聞き直しは「文だけ」変える
+
+同じ実験として聞き直せる条件を、本文を含まない指紋にしています。  
+モデル・プロンプト版・キャスト版・場面・人数・温度などが一致しているときだけ通します。
+
+```python
+# app/services/experiment.py
+def fingerprint(cfg, context, cast_ids):
+    """本文を含まない正規化JSONのSHA-256。"""
+    cond = {"model": cfg.model, "prompt_version": PROMPT_VERSION, "cast_version": CAST_VERSION,
+            "context": context, "cast_ids": list(cast_ids), "mode": cfg.generation_mode,
+            "params": {"temperature": cfg.temperature, "max_tokens": cfg.max_tokens}}
+    return hashlib.sha256(json.dumps(cond, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+```
+
+フロントは聞き直し時だけ `replay_fingerprint` を付けます。予想メモはどのリクエストにも入れません。
+
+```javascript
+// app/static/app.js（聞き直し）
+request({
+  text: text,
+  context: state.context,
+  cast_ids: state.ids,
+  replay_fingerprint: state.fingerprint
+}, setReplayStatus)
+```
+
+条件が変わっていれば 409 `CONDITIONS_CHANGED` を返し、「同じ条件の聞き直し」とは呼ばないようにしています。
 
 ## 舞台として見せる
 
@@ -246,6 +356,7 @@ python3 -I scripts/dev_mock_server.py 5055
 - GitHub URL・デモGIF・結果スクショは未掲載（プレースホルダ）
 - 「キャスト」は読者向け本文では「聞く相手」に寄せた。内部用語としてのキャストは著者メモと仕様に残る
 - 比較をやめた話を中心のフックにした。CONTEST.md の旧構成（生成方式比較を厚く）より、入賞記事型の「判断が持ち帰れる失敗」に寄せている
+- 2026-12-12: 個別生成・比較廃止・json_object・evidence 正規化・予算予約・指紋のコード引用を本文へ追加（blind-canvas 入賞記事の密度に寄せた）
 
 ### チェックリスト
 
