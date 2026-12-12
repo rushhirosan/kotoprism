@@ -23,19 +23,12 @@ def character(cid, **over):
     return d
 
 
-def comparison(ids, **over):
-    d = {"axes": [{"key": "deadline", "label": "期限", "evidence": ["金曜日15時まで"],
-                   "cells": [{"id": i, "value": "金曜15時", "state": "known", "group": "fri15"} for i in ids]}]}
-    d.update(over)
-    return d
-
-
 class MockClient:
     """実APIではない。prompt内容を記録し、プログラム可能な応答を返す。"""
 
-    def __init__(self, char_over=None, comparison_obj=None, raw=None, error=None):
+    def __init__(self, char_over=None, raw=None, error=None):
         self.calls, self.lock = [], threading.Lock()
-        self.char_over, self.comparison_obj, self.raw, self.error = char_over or {}, comparison_obj, raw, error
+        self.char_over, self.raw, self.error = char_over or {}, raw, error
 
     def chat(self, system, user, timeout):
         with self.lock:
@@ -45,11 +38,6 @@ class MockClient:
         if self.raw is not None:
             return self.raw
         data = json.loads(user.split("data: ", 1)[1])
-        if "results" in data:
-            ids = [r["id"] for r in data["results"]]
-            default = comparison(ids)
-            default["axes"][0]["evidence"] = [data["text"][:2]]
-            return json.dumps(self.comparison_obj or default, ensure_ascii=False)
         ev = {"evidence": [data["text"][:2]]}  # 入力の完全一致部分文字列
         return json.dumps(character(data["id"], **{**ev, **self.char_over}), ensure_ascii=False)
 

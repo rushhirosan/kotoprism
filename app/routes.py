@@ -8,7 +8,7 @@ from .services.budget import BudgetDenied
 from .services.experiment import GenerationError, Generator, SentCounter, fingerprint
 
 bp = Blueprint("api", __name__)
-CALLS_PER_PERFORM = 5  # 個別4 + 比較1
+CALLS_PER_PERFORM = 4  # 個別4のみ（比較は ADR-0010 で廃止）
 
 
 def _error(code, message, status, rid):
@@ -46,7 +46,7 @@ def perform():
         return _error("CONDITIONS_CHANGED", "聞き直しの条件が変わりました。新しい実験として実行してください", 409, rid)
 
     # 上流通信の前に全呼出枠を原子的に予約
-    n = CALLS_PER_PERFORM if len(cast_ids) == 4 else len(cast_ids) + 1
+    n = CALLS_PER_PERFORM if len(cast_ids) == 4 else len(cast_ids)
     budget = current_app.config["BUDGET"]
     try:
         token = budget.reserve(request.remote_addr or "unknown", n)

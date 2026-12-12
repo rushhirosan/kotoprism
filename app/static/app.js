@@ -6,13 +6,19 @@
   CAST.forEach(function (c) { BY_ID[c.id] = c; });
   var DEFAULT_CAST = ["INTJ", "INFP", "ISTJ", "ESTP"];
   var TOPICS = [
+    // 曖昧・自由な言い方
     "なるべく早く対応して", "明日までに確認して", "自由に仕事をして", "適当に夕飯を作って",
     "大丈夫だよ", "普通にして", "もっと主体的に", "いい感じに作って", "好きに使っていいよ",
-    "無理しないで", "幸せに暮らしたい"
+    "無理しないで", "幸せに暮らしたい",
+    // 明確な指示（誰・何・いつ・どうがはっきりしている）
+    "金曜日15時までに3枚の資料をチーム全員にメールで送って",
+    "明日の会議資料を3部印刷して会議室Aに置いて",
+    "今日の18時までに見積もりをチャットで送って",
+    "来週月曜の午前中に倉庫から段ボール10箱を搬出して",
+    "本日中に請求書をPDFで経理のメールアドレスに送って"
   ];
-  var EXPLICIT_TOPIC = "金曜日15時までに3枚の資料をチーム全員にメールで送って";
   var CONTEXT_LABEL = { none: "指定なし", work: "仕事", daily: "日常", family: "家庭" };
-  var ACTS = ["聞く", "解釈", "行動", "結果", "比較"];
+  var ACTS = ["聞く", "解釈", "行動", "結果", "まとめ"];
   var ERRORS = {
     INVALID_INPUT: "入力を確認してください。",
     RATE_LIMIT: "本日の利用回数の上限に達しました。明日またお試しください。",
@@ -27,7 +33,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var textEl = $("text"), guessEl = $("guess"), ctxEl = $("context"), submit = $("submit"), statusEl = $("status");
   var state = { result: null, text: "", context: "none", act: 0, page: 0, busy: false, fingerprint: null,
-    runs: [], cur: 0, ids: [], marks: {} };
+    runs: [], cur: 0, ids: [], checks: {} };
 
   function len(s) { return Array.from(s.trim()).length; }
   function node(tag, cls, text) {
@@ -38,19 +44,14 @@
   }
 
   // ---- 入力フォーム ----
-  function topicChip(t, tag) {
+  function topicChip(t) {
     var b = node("button", "chip");
     b.type = "button";
-    if (tag) {
-      b.appendChild(node("span", "chip-tag", tag));
-      b.setAttribute("aria-label", tag + "の例: " + t);
-    }
-    b.appendChild(document.createTextNode(t));
+    b.textContent = t;
     b.addEventListener("click", function () { textEl.value = t; refresh(); textEl.focus(); });
     $("topics").appendChild(b);
   }
   TOPICS.forEach(function (t) { topicChip(t); });
-  topicChip(EXPLICIT_TOPIC, "明確な指示");
 
   (function () {
     var strip = $("topics"), wrap = $("topics-wrap"), prev = $("topics-prev"), next = $("topics-next");
@@ -116,8 +117,14 @@
   });
 
   // 生成の要求。送信するのは text/context/cast_ids と（聞き直し時のみ）条件の指紋。予想メモは送らない。
+  function setBusyIndicator(on) {
+    statusEl.classList.toggle("busy", on);
+    $("replay-status").classList.toggle("busy", on);
+  }
+
   function request(payload, setMsg) {
     state.busy = true; submit.setAttribute("aria-busy", "true"); $("replay-btn").disabled = true; refresh();
+    setBusyIndicator(true);
     var ctl = new AbortController();
     var timer = setTimeout(function () { ctl.abort(); }, 100000);
     return fetch("/api/v1/perform", {
@@ -140,6 +147,7 @@
       throw e;
     }).finally(function () {
       clearTimeout(timer);
+      setBusyIndicator(false);
       state.busy = false; submit.removeAttribute("aria-busy"); refresh(); refreshReplay();
     });
   }
@@ -150,10 +158,10 @@
     request({ text: text, context: context, cast_ids: ids }, setStatus).then(function (b) {
       // 新しい実験: これまでの結果の履歴を入れ替える
       state.runs = [{ text: text, result: b.result }];
-      state.ids = ids; state.context = context; state.fingerprint = b.conditions_fingerprint; state.marks = {};
-      setStatus("みんなの受け取り方がそろいました。");
+      state.ids = ids; state.context = context; state.fingerprint = b.conditions_fingerprint; state.checks = {};
+      setStatus("聞いてみました。もう一度見るときは下のリンクから。");
       try { showRun(0); } catch (e) {
-        setStatus("舞台を表示できませんでした。ページを再読み込みしてください。（入力はそのまま残っています）", true);
+        setStatus("結果を表示できませんでした。ページを再読み込みしてください。（入力はそのまま残っています）", true);
         throw e;
       }
     }, function () {});
@@ -220,30 +228,62 @@
       });
   });
 
-  // ---- 発見（しるし） ----
-  function markSet() { return state.marks[state.cur] || (state.marks[state.cur] = {}); }
-  function renderMarks() {
-    var ul = $("marks"); ul.textContent = "";
-    var set = markSet(), any = false;
-    state.result.characters.forEach(function (ch) {
-      if (!set[ch.id]) return;
-      any = true;
-      var p = BY_ID[ch.id], li = node("li", "mark-item");
-      li.appendChild(A.avatar(p, ch.emotion, 40));
-      var t = node("div", "cell-text");
-      t.appendChild(node("strong", "", p.display_name));
-      t.appendChild(node("div", "", ch.interpretation));
-      t.appendChild(node("div", "sub", "前提: " + ch.reason));
-      li.appendChild(t); ul.appendChild(li);
+  // ---- 答え合わせ（予想メモと比べて、近かった人・意外だった人を選ぶ。端末内のみ・追加APIなし） ----
+  var CHECKS = [
+    { key: "near", label: "予想にいちばん近かった人" },
+    { key: "surprise", label: "いちばん意外だった人" }
+  ];
+  function checkSet() { return state.checks[state.cur] || (state.checks[state.cur] = {}); }
+
+  function checkView() {
+    var root = node("div", "check");
+    root.appendChild(node("h3", "", "答え合わせ"));
+    var guess = guessEl.value.trim();
+    root.appendChild(guess
+      ? node("p", "memo", "あなたの予想（端末内のみ）: " + guess)
+      : node("p", "small", "予想メモはありません。思い描いていた受け取り方と比べて選んでみてください。"));
+    var set = checkSet();
+    CHECKS.forEach(function (q) {
+      var sec = node("section", "check-q");
+      var h = node("h4", "", q.label);
+      h.id = "check-" + q.key;
+      sec.appendChild(h);
+      var picks = node("div", "picks");
+      picks.setAttribute("role", "group");
+      picks.setAttribute("aria-labelledby", h.id);
+      var detail = node("div", "check-detail");
+      function renderDetail() {
+        detail.textContent = "";
+        var ch = state.result.characters.filter(function (c) { return c.id === set[q.key]; })[0];
+        if (!ch) return;
+        detail.appendChild(node("div", "", BY_ID[ch.id].display_name + ": " + ch.interpretation));
+        detail.appendChild(node("div", "sub", "前提: " + ch.reason));
+      }
+      state.result.characters.forEach(function (ch) {
+        var p = BY_ID[ch.id], b = node("button", "pick");
+        b.type = "button";
+        b.setAttribute("aria-pressed", set[q.key] === ch.id ? "true" : "false");
+        var a = A.avatar(p, ch.emotion, 32);
+        a.setAttribute("aria-hidden", "true"); a.removeAttribute("role");
+        b.appendChild(a);
+        b.appendChild(node("span", "", p.display_name));
+        b.addEventListener("click", function () {
+          set[q.key] = set[q.key] === ch.id ? null : ch.id;
+          Array.prototype.forEach.call(picks.children, function (x) { x.setAttribute("aria-pressed", "false"); });
+          b.setAttribute("aria-pressed", set[q.key] ? "true" : "false");
+          renderDetail();
+        });
+        picks.appendChild(b);
+      });
+      sec.appendChild(picks);
+      sec.appendChild(detail);
+      renderDetail();
+      root.appendChild(sec);
     });
-    if (!any) ul.appendChild(node("li", "empty", "まだありません。"));
+    return root;
   }
 
   function renderExtras() {
-    renderMarks();
-    var guess = guessEl.value.trim(), memo = $("memo");
-    memo.hidden = !guess;
-    memo.textContent = guess ? "あなたのメモ（端末内のみ）: " + guess : "";
     if (!$("replay-text").value) $("replay-text").value = state.text;
     refreshReplay();
     var wrap = $("runs-wrap"); wrap.hidden = state.runs.length < 2;
@@ -258,18 +298,13 @@
     renderDiff();
   }
 
-  function axisMap(result) {
-    var m = {};
-    result.comparison.axes.forEach(function (a) { m[a.key] = a; });
-    return m;
-  }
-  // 前の回との並置。軸名・グループ名は別生成で変わり得るため、同じ軸keyだけを並べ、意味の同一は断定しない。
+  // 前の回との並置。同じ人物IDだけを並べる。
   function renderDiff() {
     var d = $("diff"); d.textContent = "";
     if (state.cur === 0) return;
     var prev = state.runs[state.cur - 1], now = state.runs[state.cur];
     d.appendChild(node("h3", "", (state.cur) + "回目 → " + (state.cur + 1) + "回目"));
-    d.appendChild(node("p", "small", "前の回と今回の結果を並べています。グループ名は別々の生成で付けられるため、同じ名前でも意味が同じとは限りません。違いが多い・少ないで良し悪しは決まりません。"));
+    d.appendChild(node("p", "small", "前の回と今回の受け取り方を並べています。違いが多い・少ないで良し悪しは決まりません。"));
     d.appendChild(node("p", "small", "前: 「" + prev.text + "」 / 今回: 「" + now.text + "」"));
     var list = node("ul", "cells");
     now.result.characters.forEach(function (ch) {
@@ -283,81 +318,17 @@
       li.appendChild(t); list.appendChild(li);
     });
     d.appendChild(list);
-    var a = axisMap(prev.result), b = axisMap(now.result);
-    var keys = Object.keys(b).concat(Object.keys(a).filter(function (k) { return !b[k]; }));
-    if (!keys.length) { d.appendChild(node("p", "empty", "比べられる軸はどちらにもありませんでした。")); return; }
-    keys.forEach(function (k) {
-      var sec = node("section", "axis");
-      var ax = b[k] || a[k];
-      sec.appendChild(node("h4", "", ax.label));
-      if (!a[k]) sec.appendChild(node("span", "tag", "今回のみ"));
-      else if (!b[k]) sec.appendChild(node("span", "tag", "前回のみ"));
-      else {
-        var ul = node("ul", "cells");
-        b[k].cells.forEach(function (c) {
-          var pc = a[k].cells.filter(function (x) { return x.id === c.id; })[0];
-          function lab(x) { return !x ? "なし" : (x.state === "known" ? x.group : (x.state === "unknown" ? "不明" : "該当なし")); }
-          var li = node("li", "cell");
-          li.appendChild(node("strong", "", BY_ID[c.id].display_name));
-          li.appendChild(node("span", "", "　前: " + lab(pc) + " → 今回: " + lab(c)));
-          ul.appendChild(li);
-        });
-        sec.appendChild(ul);
-      }
-      d.appendChild(sec);
-    });
   }
 
   // ---- 舞台 ----
-  function highlight(parent, text, evidences) {
-    var ranges = [];
-    evidences.forEach(function (e) {
-      var i = text.indexOf(e);
-      if (i >= 0) ranges.push([i, i + e.length]);
-    });
-    ranges.sort(function (a, b) { return a[0] - b[0]; });
-    var merged = [];
-    ranges.forEach(function (r) {
-      var last = merged[merged.length - 1];
-      if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]); else merged.push(r.slice());
-    });
-    var pos = 0;
-    merged.forEach(function (r) {
-      if (r[0] > pos) parent.appendChild(document.createTextNode(text.slice(pos, r[0])));
-      parent.appendChild(node("mark", "", text.slice(r[0], r[1])));
-      pos = r[1];
-    });
-    if (pos < text.length) parent.appendChild(document.createTextNode(text.slice(pos)));
-  }
-
-  function evidenceBlock(evidences) {
-    var d = node("div", "evidence");
-    if (!evidences.length) { d.appendChild(node("span", "guess", "根拠なし（推測）")); return d; }
-    d.appendChild(node("span", "ev-label", "根拠: "));
-    highlight(d, state.text, evidences);
-    return d;
-  }
-
   function renderQuote() {
     var q = $("quote");
     q.textContent = "";
-    q.appendChild(node("span", "ev-label", "お題（" + CONTEXT_LABEL[state.context] + "）: "));
+    q.appendChild(node("span", "ev-label", "伝えるメッセージ（場面: " + CONTEXT_LABEL[state.context] + "）: "));
     q.appendChild(node("span", "quote-text", "「" + state.text + "」"));
   }
 
   // 舞台: 選んだ人物が縦に並び、各行の吹き出しが幕ごとに切り替わる（ADR-0008）
-  function markButton(ch) {
-    var mb = node("button", "mark-btn", "意外な視点としてしるしをつける");
-    mb.type = "button";
-    mb.setAttribute("aria-pressed", markSet()[ch.id] ? "true" : "false");
-    mb.addEventListener("click", function () {
-      var set = markSet(); set[ch.id] = !set[ch.id];
-      mb.setAttribute("aria-pressed", set[ch.id] ? "true" : "false");
-      renderMarks();
-    });
-    return mb;
-  }
-
   function summaryLine(label, text) {
     var d = node("div", "sum");
     d.appendChild(node("span", "sum-label", label));
@@ -386,48 +357,11 @@
     } else {
       box.appendChild(summaryLine("受け取り方", ch.interpretation));
       box.appendChild(summaryLine("気持ち", ch.emotion_label));
-      box.appendChild(evidenceBlock(ch.evidence));
       box.appendChild(summaryLine("行動", ch.action));
       box.appendChild(node("div", "sub", "前提: " + ch.reason));
       box.appendChild(summaryLine("結果", ch.outcome));
-      box.appendChild(markButton(ch));
     }
     return box;
-  }
-
-  function comparisonView() {
-    var cmp = state.result.comparison, root = node("div", "comparison");
-    if (!cmp.axes.length) {
-      root.appendChild(node("p", "empty", "この言葉からは、比べられる軸が見つかりませんでした。"));
-      return root;
-    }
-    cmp.axes.forEach(function (axis) {
-      var sec = node("section", "axis");
-      sec.appendChild(node("h4", "", axis.label));
-      var known = axis.cells.filter(function (c) { return c.state === "known"; });
-      var groups = {};
-      known.forEach(function (c) { groups[c.group] = true; });
-      if (known.length === axis.cells.length && Object.keys(groups).length === 1) {
-        sec.appendChild(node("p", "same", "この軸では、全員が同じ解釈でした。"));
-      }
-      sec.appendChild(evidenceBlock(axis.evidence));
-      var ul = node("ul", "cells");
-      axis.cells.forEach(function (c) {
-        var p = BY_ID[c.id], li = node("li", "cell");
-        var a = A.avatar(p, "neutral", 40);
-        li.appendChild(a);
-        var t = node("div", "cell-text");
-        t.appendChild(node("strong", "", p.display_name));
-        t.appendChild(node("div", "", c.value));
-        var tag = c.state === "known" ? "グループ: " + c.group : (c.state === "unknown" ? "不明" : "該当なし");
-        t.appendChild(node("span", "tag tag-" + c.state, tag));
-        li.appendChild(t);
-        ul.appendChild(li);
-      });
-      sec.appendChild(ul);
-      root.appendChild(sec);
-    });
-    return root;
   }
 
   function chunk() {
@@ -439,7 +373,7 @@
   var LAST = ACTS.length - 1;
   var REDUCE = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var STAGGER = 0.45;  // 行ごとの切り替えのずれ（秒）
-  var CAPTIONS = [null, "それぞれの受け取り方", "それぞれが次にとる行動", "AIが描いた仮想の結果", "受け取り方を比べる"];
+  var CAPTIONS = [null, "それぞれの受け取り方", "それぞれが次にとる行動", "AIが描いた仮想の結果", "それぞれのまとめ"];
   var FIELDS = [null, "interpretation", "action", "outcome"];
   var rowEls = [];
   var play = { on: false, timer: null, start: 0, ms: 0, from: 0, left: 0, pct: 0 };
@@ -527,13 +461,12 @@
       r.row.classList.toggle("summary", i === LAST);
       if (!first) retrigger(r.line, "swap", delay);
     });
-    var cmp = $("compare");
-    cmp.textContent = "";
-    cmp.hidden = i !== LAST;
+    var chk = $("check");
+    chk.textContent = "";
+    chk.hidden = i !== LAST;
     if (i === LAST) {
-      cmp.appendChild(node("h3", "", "比較"));
-      cmp.appendChild(comparisonView());
-      retrigger(cmp, "swap", auto && !REDUCE ? rowEls.length * STAGGER : 0);
+      chk.appendChild(checkView());
+      retrigger(chk, "swap", auto && !REDUCE ? rowEls.length * STAGGER : 0);
       play.on = false;
     }
     refreshPlay();

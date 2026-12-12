@@ -1,4 +1,4 @@
-"""1回の生成フロー: 個別4人（他キャスト情報を渡さない）→ 比較分析1回。"""
+"""1回の生成フロー: 個別4人（他キャスト情報を渡さない）。比較分析は呼ばない（ADR-0010）。"""
 import hashlib
 import json
 import threading
@@ -8,7 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 from . import validation as v
 from .sakura import UpstreamError
 
-PROMPT_VERSION = "v0.3"  # ADR-0007: 個別生成 v0.3 / 比較 v0.2
+PROMPT_VERSION = "char-v0.3"  # ADR-0007 個別生成。比較は ADR-0010 で廃止
+# 比較プロンプト・契約は実験スクリプト（scripts/t02_comparison_probe.py）用に残す
 ROOT = v.ROOT
 SYSTEM = (ROOT / "prompts" / "system.md").read_text(encoding="utf-8")
 COMPARISON_SYSTEM = (ROOT / "prompts" / "comparison.md").read_text(encoding="utf-8")
@@ -96,9 +97,7 @@ class Generator:
             with ThreadPoolExecutor(max_workers=self.cfg.max_parallel) as ex:
                 futures = [ex.submit(one, cid) for cid in cast_ids]
                 characters = [f.result() for f in futures]
-            raw = self._call(COMPARISON_SYSTEM, comparison_user_prompt(context, text, characters), deadline, counter)
-            comparison = v.validate_comparison(parse_json(raw), cast_ids, text)
-            return v.validate_result({"characters": characters, "comparison": comparison})
+            return v.validate_result({"characters": characters})
         except UpstreamError as e:
             raise GenerationError(e.code, "AIサービスの呼出に失敗しました。手動で再試行してください") from None
         except v.InvalidAIOutput as e:

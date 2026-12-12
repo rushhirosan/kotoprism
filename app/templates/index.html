@@ -18,7 +18,7 @@
 
   <main>
     <section class="panel" id="input" aria-labelledby="input-h">
-      <h2 id="input-h">お題を入れてみよう</h2>
+      <h2 id="input-h">伝えるメッセージを入れてみよう</h2>
       <p class="notice" id="privacy-notice">
         入力した文は、AI（さくらのAI Engine）へ送信されます。個人情報・機密情報は入力しないでください。
         登場するのはAIが描く架空の人物です。実在の人物の診断や、人間の反応の予測・証明はしません。
@@ -27,17 +27,17 @@
 
       <form id="form" novalidate>
         <div class="field">
-          <span class="label" id="topics-l">お題の例（選ぶと入力欄に入ります。自由に編集できます）</span>
+          <span class="label" id="topics-l">メッセージの例（選ぶと入力欄に入ります。自由に編集できます）</span>
           <p class="chips-hint" id="topics-hint">横にスクロールすると、ほかの例も見られます</p>
           <div class="chips-wrap" id="topics-wrap">
-            <button type="button" class="chips-nav prev" id="topics-prev" aria-controls="topics" aria-label="前のお題の例へ">‹</button>
+            <button type="button" class="chips-nav prev" id="topics-prev" aria-controls="topics" aria-label="前のメッセージの例へ">‹</button>
             <div class="chips" id="topics" role="group" aria-labelledby="topics-l" aria-describedby="topics-hint"></div>
-            <button type="button" class="chips-nav next" id="topics-next" aria-controls="topics" aria-label="次のお題の例へ">›</button>
+            <button type="button" class="chips-nav next" id="topics-next" aria-controls="topics" aria-label="次のメッセージの例へ">›</button>
           </div>
         </div>
 
         <div class="field">
-          <label for="text" class="label">お題（1〜200文字）</label>
+          <label for="text" class="label">伝えるメッセージ（1〜200文字）</label>
           <textarea id="text" rows="3" maxlength="400" aria-describedby="count privacy-notice"></textarea>
           <div class="count" id="count" aria-live="off">0 / 200</div>
         </div>
@@ -64,13 +64,13 @@
 
         <button type="submit" id="submit" class="primary" disabled>みんなに聞いてみる</button>
         <p id="status" class="status" role="status" aria-live="polite"></p>
-        <button type="button" id="to-stage" class="link-btn" hidden>前の舞台を見る →</button>
+        <button type="button" id="to-stage" class="link-btn" hidden>受け取り方を見る →</button>
       </form>
     </section>
 
     <section id="stage" class="panel stage" aria-labelledby="stage-h" hidden>
       <div class="stage-top">
-        <button type="button" id="back" class="link-btn">← お題を変える</button>
+        <button type="button" id="back" class="link-btn">← メッセージを変える</button>
         <div class="controls">
           <button type="button" id="play">⏸ 一時停止</button>
           <button type="button" id="skip">結果まで</button>
@@ -89,18 +89,12 @@
         <button type="button" id="page-next">次の4人</button>
       </div>
       <div id="act" class="rows"></div>
-      <div id="compare" hidden></div>
+      <div id="check" hidden></div>
       <p class="notice small">AIが描いた架空の人物の反応です。実在の人物や人間の反応を予測・証明するものではありません。</p>
     </section>
 
     <section id="extras" class="panel" aria-labelledby="extras-h" hidden>
-      <h2 id="extras-h">発見と聞き直し</h2>
-      <h3>しるしをつけた視点</h3>
-      <p class="small">「解釈」の幕で、意外だと思った視点にしるしをつけられます（この端末内だけ・追加の通信なし）。</p>
-      <ul id="marks" class="marks"></ul>
-      <p id="memo" class="memo" hidden></p>
-
-      <h3>言い換えて聞き直す</h3>
+      <h2 id="extras-h">言い換えて聞き直す</h2>
       <p class="small">文だけを変えて、場面・登場人物・モデル・生成方式・プロンプト版は同じ条件で、あらためて独立に生成します（AIには前回の結果を渡しません）。</p>
       <label for="replay-text" class="label">言い換えた文（1〜200文字）</label>
       <textarea id="replay-text" rows="2" maxlength="400"></textarea>
@@ -117,7 +111,7 @@
   </main>
 
   <footer class="site-footer">
-    <p>コトプリズム（KotoPrism）／ キャストはオリジナルの創作上の視点で、公式の診断や行動予測ではありません。</p>
+    <p>コトプリズム（KotoPrism）／ 聞く相手はオリジナルの創作上の視点で、公式の診断や行動予測ではありません。</p>
   </footer>
 
   <script type="application/json" id="cast-data">{{ cast | tojson }}</script>

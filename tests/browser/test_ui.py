@@ -94,10 +94,11 @@ def test_four_acts_no_extra_api_and_no_overflow(browser, site):
         titles.append(page.inner_text("#act-title"))
         assert no_hscroll(page)
         page.screenshot(path=f"/tmp/kp_act{i + 1}.png", full_page=True)
-    assert titles[0].startswith("ACT1") and titles[3].startswith("ACT4") and titles[4] == "比較"
-    assert len(reqs) == 1  # 幕の切替・比較で追加APIなし
-    assert page.locator(".row").count() == 4 and page.locator("#compare .axis").count() == 1
-    assert page.locator(".row .sum").count() == 16  # 比較の段では各行に受け取り方・気持ち・行動・結果のまとめ
+    assert titles[0].startswith("ACT1") and titles[3].startswith("ACT4") and titles[4] == "まとめ"
+    assert len(reqs) == 1  # 幕の切替・答え合わせで追加APIなし
+    assert page.locator(".row").count() == 4 and page.is_visible("#check")
+    assert page.locator(".row .sum").count() == 16  # まとめの段では各行に受け取り方・気持ち・行動・結果
+    assert page.locator("#act mark").count() == 0 and "引っかかった" not in page.inner_text("#stage")  # ADR-0010
 
 
 def test_all_four_cards_visible_per_act(browser, site):
@@ -121,7 +122,7 @@ def test_autoplay_advances_rows_and_act1_is_not_repeated_text(browser, site):
     page.wait_for_timeout(300)
     assert page.inner_text("#play").endswith("再生")
     page.click("#skip")
-    assert page.inner_text("#act-title") == "比較" and page.is_visible("#compare")
+    assert page.inner_text("#act-title") == "まとめ" and page.is_visible("#check")
 
 
 def test_back_returns_to_input_and_browser_back_works(browser, site):
@@ -161,25 +162,6 @@ def test_expressions_and_action_icons_render(browser, site):
     assert "平常" in page.inner_text("#act")
     page.click("#tabs .tab >> nth=1")
     assert "集中" in page.inner_text("#act")  # モックの感情はfocused
-
-
-def test_evidence_highlight_and_no_evidence_label(browser, cfg):
-    srv, url = serve(cfg, MockClient(char_over={"evidence": []}))
-    try:
-        page = open_page(browser, url)
-        perform(page)
-        page.click("#skip")  # 根拠は比較の段のまとめで示す
-        assert page.locator("#act .guess").count() == 4  # 「根拠なし（推測）」
-        assert "根拠なし" in page.inner_text("#act")
-    finally:
-        srv.shutdown()
-
-
-def test_evidence_mark_shown(browser, site):
-    page = open_page(browser, site)
-    perform(page)
-    page.click("#tabs .tab >> nth=4")
-    assert page.locator("#act mark").first.inner_text() == "金"[0:1] + "曜"  # モックはtext[:2]
 
 
 def test_prediction_not_sent_and_double_click_single_request(browser, site):
@@ -273,6 +255,29 @@ def test_avatar_sheet_screenshot_all_emotions(browser, site):
     assert page.locator("#sheet svg").count() == 6 * 16 + 6
 
 
+def test_busy_spinner_shown_while_generating(browser, cfg):
+    import time
+
+    class Slow(MockClient):
+        def chat(self, system, user, timeout):
+            time.sleep(0.4)
+            return super().chat(system, user, timeout)
+
+    srv, url = serve(cfg, Slow())
+    try:
+        page = open_page(browser, url)
+        page.fill("#text", "大丈夫だよ")
+        page.click("#submit")
+        page.wait_for_selector("#status.busy")
+        spin = "getComputedStyle(document.querySelector('#status'), '::before').animationName"
+        assert page.evaluate(spin) == "spin"
+        assert page.evaluate("getComputedStyle(document.querySelector('#replay-status'), '::before').content") == "none"
+        page.wait_for_selector("#stage:not([hidden])")
+        assert page.locator("#status.busy").count() == 0
+    finally:
+        srv.shutdown()
+
+
 def test_pager_hidden_for_four_cast(browser, site):
     page = open_page(browser, site)
     perform(page)
@@ -280,20 +285,38 @@ def test_pager_hidden_for_four_cast(browser, site):
 
 
 # ---- T05: 発見・聞き直し (AC-013〜015, AC-028) ----
-def test_discovery_mark_no_extra_api_and_shows_reason(browser, site):
+def test_answer_check_with_memo_no_extra_api_and_shows_reason(browser, site):
+    """ADR-0010: 予想メモと比べて、近かった人・意外だった人を選ぶ。端末内のみ。"""
     page = open_page(browser, site)
     reqs = []
     page.on("request", lambda r: reqs.append(r.url) if "/api/" in r.url else None)
     page.fill("#guess", "私なら期限だけ見る")
     perform(page)
-    page.click("#tabs .tab >> nth=4")
-    btn = page.locator(".mark-btn").first
+    page.click("#skip")
+    check = page.locator("#check")
+    assert "答え合わせ" in check.inner_text() and "私なら期限だけ見る" in check.locator(".memo").inner_text()
+    near, surprise = check.locator(".check-q").all()
+    assert near.locator(".pick").count() == 4 and surprise.locator(".pick").count() == 4
+    btn = surprise.locator(".pick").nth(1)
     assert btn.get_attribute("aria-pressed") == "false"
     btn.click()
     assert btn.get_attribute("aria-pressed") == "true"
-    assert "前提: 指示が具体的" in page.inner_text("#marks")  # 生成済みの理由
-    assert "私なら期限だけ見る" in page.inner_text("#memo")  # 端末内メモの目視比較
+    assert "前提: 指示が具体的" in surprise.locator(".check-detail").inner_text()  # 生成済みの理由
+    surprise.locator(".pick").nth(2).click()  # 1人だけ選べる
+    assert surprise.locator(".pick[aria-pressed=true]").count() == 1
+    page.click("#tabs .tab >> nth=1")
+    page.click("#tabs .tab >> nth=4")  # 幕を戻っても選択は残る
+    assert page.locator("#check .check-q >> nth=1").locator(".pick[aria-pressed=true]").count() == 1
+    assert near.locator(".check-detail").inner_text() == ""
+    assert no_hscroll(page)
     assert len(reqs) == 1
+
+
+def test_answer_check_without_memo(browser, site):
+    page = open_page(browser, site)
+    perform(page)
+    page.click("#skip")
+    assert "予想メモはありません" in page.inner_text("#check")
 
 
 def test_replay_sends_fingerprint_only_changes_text_and_keeps_history(browser, site):
@@ -309,7 +332,7 @@ def test_replay_sends_fingerprint_only_changes_text_and_keeps_history(browser, s
     assert second["context"] == first["context"] and second["cast_ids"] == first["cast_ids"]
     assert second["replay_fingerprint"] and "replay_fingerprint" not in first
     assert page.locator("#runs .tab").count() == 2
-    assert "1回目 → 2回目" in page.inner_text("#diff") and "同じとは限りません" in page.inner_text("#diff")
+    assert "1回目 → 2回目" in page.inner_text("#diff") and "良し悪しは決まりません" in page.inner_text("#diff")
     assert no_hscroll(page)
     page.click("#runs .tab >> nth=0")  # 前の回を閲覧
     assert "なるべく早く対応して" in page.inner_text("#quote")
