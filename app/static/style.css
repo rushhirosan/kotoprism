@@ -25,7 +25,7 @@ textarea, select { width:100%; font:inherit; color:inherit; padding:10px; border
   mask-image:linear-gradient(90deg,transparent,#000 var(--fade-l),#000 calc(100% - var(--fade-r)),transparent); }
 .chips .chip { flex:none; white-space:nowrap; scroll-snap-align:start; font-size:.92rem; display:inline-flex; align-items:center; gap:6px; }
 .chips-nav { flex:none; width:44px; height:44px; margin-bottom:2px; padding:0; border-radius:50%; font-size:1.4rem; line-height:1; font-weight:700; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.25); }
-.chips-wrap:not(.can-left) .chips-nav.prev, .chips-wrap:not(.can-right) .chips-nav.next { visibility:hidden; }
+.chips-nav:disabled { opacity:.35; box-shadow:none; }
 .chips-wrap:not(.scrollable) .chips-nav { display:none; }
 .chip, button { font:inherit; color:var(--ink); background:#fff; border:1px solid #6b7185; border-radius:999px; padding:6px 12px; min-height:44px; cursor:pointer; }
 button:disabled { opacity:.5; cursor:not-allowed; }

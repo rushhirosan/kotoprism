@@ -61,6 +61,8 @@
       wrap.classList.toggle("can-left", left);
       wrap.classList.toggle("can-right", right);
       wrap.classList.toggle("scrollable", max > 2);
+      prev.disabled = !left;
+      next.disabled = !right;
       $("topics-hint").hidden = max <= 2;
     }
     function page(dir) {

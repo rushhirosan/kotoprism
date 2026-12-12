@@ -32,6 +32,12 @@
 - 未実施: VPS 反映、commit。
 - 次: 比較プロンプトのグループ分けの見直し（提案・承認待ち）。
 
+## 2026-12-13 作業記録（メッセージ例: ‹ › 常時表示）
+- 実施: 横スクロールの ‹ › を常時表示し、端では disabled（見えなくなる visibility:hidden を廃止）。先頭の左空きを解消。変更: `app/static/app.js`, `app/static/style.css`。
+- テスト: 非 browser 45 passed。browser 未実行。375px で先頭は ‹ disabled / › 有効を目視確認。
+- 未実施: browser テスト、VPS 反映、commit。
+- 次: 比較プロンプトのグループ分けの見直し（提案・承認待ち）。
+
 ## 2026-12-11 作業記録（入力UI: お題の例を1行に）
 - 実施: お題の例を折り返しから横スクロール1行へ（スナップ、両端フェード、‹ › ボタン、ヒント文）。明確な指示の1題に「明確な指示」タグを付けて末尾へ移動（固定12題の文言は変更なし）。変更: `app/templates/index.html`, `app/static/app.js`, `app/static/style.css`。
 - テスト: 非 browser 53 passed。browser はこのPCに playwright がなく未実行。375px/900px でモック表示を目視し、ページ横スクロールなし・ボタンの出し分け・チップ選択で入力欄に入ることを確認。
