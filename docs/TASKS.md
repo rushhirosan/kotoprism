@@ -9,5 +9,5 @@
 | T06 | 予算・安全・障害 | AC-017〜022,035 | IN PROGRESS（予算/ログ/same-origin/CSP/障害をモックで検証。HTTPS・実運用ログ・出力安全フィルタ・JST境界は未） |
 | T07 | 任意共有・試用 | AC-016（実装時）、試用記録 | TODO |
 | T08 | さくらVPS/HTTPS公開 | release gate、BR-002 | IN PROGRESS（deploy/雛形のみ。2026-12-09 release gate NO-GO / 未出荷。VPS・BR-002未） |
-| T09 | Zenn記事 | 実測・再現手順・公開URL・条件確認 | IN PROGRESS（`docs/article-draft.md` 草稿。デモ画像・HTTPS・BR-002・公開承認は未） |
+| T09 | Zenn記事 | 実測・再現手順・公開URL・条件確認 | IN PROGRESS（`docs/article-draft.md` 草稿。`docs/media/` にモックUIデモ画像・GIF配置済。Zennアップロード・HTTPS・BR-002・公開承認は未） |
 2026-12-05時点の暫定計画（未着手の場合）: 12/5〜6 T01-02、12/7〜10 T03-05、12/11〜12 T06、12/13〜14 T07-08、12/15 T09。期限12/16は要再確認。日程は見積案であり完了を保証しない。SHOULDを削って必須に集中。名称確認は公開に先立ち実施。

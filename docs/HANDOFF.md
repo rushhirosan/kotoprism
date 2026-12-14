@@ -5,6 +5,12 @@
 
 名称: コトプリズム / KotoPrism、プロジェクト名 kotoprism。v0.2の実装要件と契約は維持。プロンプト版は個別生成 v0.3（ADR-0007）。比較分析は廃止（ADR-0010）。公開前に商標・利用条件・ドメインを確認する。
 
+## 2026-12-13 作業記録（記事デモ画像・GIF差し替え）
+- 実施: UI変更後の画面をモックで撮影し `docs/media/` に配置。`docs/article-draft.md` のプレースホルダを差し替え（home-hero / demo-stage.gif / cast-select / chips-row / stage-5-summary）。実APIではない旨を草稿に明記。
+- テスト: 撮影用の一時モックのみ。pytest 未実行（原稿・メディア）。
+- 未実施: Zennアップロード、実APIデモ動画、VPS反映確認、commit。
+- 次: 所有者が画像を確認 → 必要なら commit。
+
 ## 2026-12-13 作業記録（標準4人の初期値: グリッド先頭行）
 - 実施: 所有者承認（ADR-0011）。初期選択を INTJ/INFP/ISTJ/ESTP → ISTJ/ISTP/ISFJ/ISFP（計画家・職人・守護者・表現者＝表示順先頭行）に変更。変更: `app/static/app.js`, `docs/specs/01-input.md`, `docs/adr/0011-default-cast-first-row.md`, `tests/conftest.py`, `scripts/t02_*.py`。
 - テスト: 非 browser 45 passed。browser 未実行。
